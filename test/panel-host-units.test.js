@@ -37,7 +37,7 @@ function payloadOf({ bundles, cells, p = profile(), m = matrix(known(cells)) }) 
   return createPayload({ profile: { ...p, bundles }, matrix: m, checkedAt: AT });
 }
 
-test('validatePanelPayload rejects every malformed surface', () => {
+test('validatePanelPayload rejects every malformed surface', async (t) => {
   const valid = {
     schemaVersion: 2, checkedAt: AT, profile: {}, summary: {}, conflicts: {},
     matrix: { hasPerPluginData: true, plugins: 0, dshVersions: [], ecosystem: {} },
@@ -45,34 +45,35 @@ test('validatePanelPayload rejects every malformed surface', () => {
   };
   assert.equal(validatePanelPayload(valid).ok, true);
   const cases = [
-    (value) => null,
-    (value) => [],
-    (value) => { value.schemaVersion = 1; },
-    (value) => { value.checkedAt = 'never'; },
-    (value) => { delete value.profile; },
-    (value) => { value.profile = 'x'; },
-    (value) => { delete value.matrix; },
-    (value) => { value.matrix = 'x'; },
-    (value) => { value.checkedAt = 5; },
-    (value) => { value.matrix.hasPerPluginData = 'yes'; },
-    (value) => { value.matrix.plugins = -1; },
-    (value) => { value.matrix.plugins = 1.5; },
-    (value) => { value.matrix.generatedAt = 'never'; },
-    (value) => { value.matrix.sourceRunId = 1; },
-    (value) => { value.matrix.dshVersions = '0.2.0'; },
-    (value) => { delete value.matrix.ecosystem; },
-    (value) => { value.rows = {}; },
-    (value) => { delete value.summary; },
-    (value) => { delete value.conflicts; },
+    { name: 'null payload', replacement: null },
+    { name: 'array payload', replacement: [] },
+    { name: 'schemaVersion', mutate: (value) => { value.schemaVersion = 1; } },
+    { name: 'checkedAt invalid', mutate: (value) => { value.checkedAt = 'never'; } },
+    { name: 'profile missing', mutate: (value) => { delete value.profile; } },
+    { name: 'profile type', mutate: (value) => { value.profile = 'x'; } },
+    { name: 'matrix missing', mutate: (value) => { delete value.matrix; } },
+    { name: 'matrix type', mutate: (value) => { value.matrix = 'x'; } },
+    { name: 'checkedAt type', mutate: (value) => { value.checkedAt = 5; } },
+    { name: 'matrix.hasPerPluginData', mutate: (value) => { value.matrix.hasPerPluginData = 'yes'; } },
+    { name: 'matrix.plugins negative', mutate: (value) => { value.matrix.plugins = -1; } },
+    { name: 'matrix.plugins fractional', mutate: (value) => { value.matrix.plugins = 1.5; } },
+    { name: 'matrix.generatedAt', mutate: (value) => { value.matrix.generatedAt = 'never'; } },
+    { name: 'matrix.sourceRunId', mutate: (value) => { value.matrix.sourceRunId = 1; } },
+    { name: 'matrix.dshVersions', mutate: (value) => { value.matrix.dshVersions = '0.2.0'; } },
+    { name: 'matrix.ecosystem', mutate: (value) => { delete value.matrix.ecosystem; } },
+    { name: 'rows', mutate: (value) => { value.rows = {}; } },
+    { name: 'summary', mutate: (value) => { delete value.summary; } },
+    { name: 'conflicts', mutate: (value) => { delete value.conflicts; } },
   ];
-  for (const mutate of cases) {
-    const copy = structuredClone(valid);
-    const result = mutate(copy.length === 0 ? copy : copy);
-    if (!result) continue;
-    assert.equal(validatePanelPayload(result).ok, false);
+  for (const entry of cases) {
+    await t.test(entry.name, () => {
+      const input = Object.hasOwn(entry, 'replacement') ? entry.replacement : structuredClone(valid);
+      entry.mutate?.(input);
+      const result = validatePanelPayload(input);
+      assert.equal(result.ok, false, entry.name);
+      assert.ok(result.errors.length > 0, entry.name);
+    });
   }
-  assert.equal(validatePanelPayload(null).ok, false);
-  assert.equal(validatePanelPayload([]).ok, false);
 });
 
 test('healthFor covers every recorded state', () => {

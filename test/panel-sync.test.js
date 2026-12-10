@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import fs, { mkdtempSync, rmSync, writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exportPublicArtifact } from '../src/matrix/export.js';
@@ -80,4 +81,78 @@ test('maybeRefreshInBackground refreshes a stale or missing cache and reports vi
 test('maybeRefreshInBackground does not start when there is no cache dir', () => {
   const outcome = maybeRefreshInBackground({ cacheDir: undefined });
   assert.deepEqual(outcome, { started: false, reason: 'no-cache-dir' });
+});
+
+
+test('refreshPublicMatrix resolves a cache path occupied by a file without exposing its path', async (t) => {
+  const { root, source } = await publicFixture(t);
+  const cacheDir = join(root, 'private-cache');
+  writeFileSync(cacheDir, 'keep');
+  const result = await refreshPublicMatrix({ cacheDir, source });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'MATRIX_CACHE_UNWRITABLE');
+  assert.equal(JSON.stringify(result).includes(root), false);
+  assert.equal(readFileSync(cacheDir, 'utf8'), 'keep');
+});
+
+test('refreshPublicMatrix resolves injected cache permission denial', async (t) => {
+  const { root, source } = await publicFixture(t);
+  const cacheDir = join(root, 'cache');
+  const original = fs.mkdirSync;
+  fs.mkdirSync = (path, options) => {
+    if (path === cacheDir) throw Object.assign(new Error(`denied ${cacheDir}`), { code: 'EACCES' });
+    return original(path, options);
+  };
+  syncBuiltinESMExports();
+  try {
+    const result = await refreshPublicMatrix({ cacheDir, source });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'MATRIX_CACHE_UNWRITABLE');
+    assert.equal(JSON.stringify(result).includes(root), false);
+  } finally {
+    fs.mkdirSync = original;
+    syncBuiltinESMExports();
+  }
+});
+
+test('background cache preparation failure resolves and is delivered to onDone', async (t) => {
+  const { root, source } = await publicFixture(t);
+  const cacheDir = join(root, 'cache');
+  writeFileSync(cacheDir, 'keep');
+  let observed;
+  const outcome = maybeRefreshInBackground({ cacheDir, source, onDone: (result) => { observed = result; } });
+  assert.equal(outcome.started, true);
+  const result = await outcome.promise;
+  assert.equal(result.reason, 'MATRIX_CACHE_UNWRITABLE');
+  assert.deepEqual(observed, result);
+});
+
+test('background observers cannot create an unhandled rejection', async (t) => {
+  const { root, source } = await publicFixture(t);
+  const outcome = maybeRefreshInBackground({
+    cacheDir: join(root, 'cache'), source,
+    onDone: async () => { throw new Error('observer failed'); },
+  });
+  assert.equal((await outcome.promise).ok, true);
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
+test('refresh failures preserve the last snapshot and distinguish offline, HTTP and integrity errors', async (t) => {
+  const { root, source } = await publicFixture(t);
+  const cacheDir = join(root, 'cache');
+  assert.equal((await refreshPublicMatrix({ cacheDir, source })).ok, true);
+  const before = readFileSync(join(cacheDir, 'index/latest.json'), 'utf8');
+  const cases = [
+    ['offline', { source: 'https://example.test/', fetchImpl: async () => { throw new Error(`offline ${root}`); } }, 'sync-failed'],
+    ['HTTP 404', { source: 'https://example.test/', fetchImpl: async () => ({ ok: false, status: 404 }) }, 'MATRIX_SOURCE_UNAVAILABLE'],
+  ];
+  writeFileSync(join(source, 'aggregate.json'), '{}');
+  cases.push(['hash mismatch', { source }, 'ARTIFACT_INTEGRITY_MISMATCH']);
+  for (const [name, options, reason] of cases) {
+    const result = await refreshPublicMatrix({ cacheDir, ...options });
+    assert.equal(result.ok, false, name);
+    assert.equal(result.reason, reason, name);
+    assert.equal(JSON.stringify(result).includes(root), false, name);
+    assert.equal(readFileSync(join(cacheDir, 'index/latest.json'), 'utf8'), before, name);
+  }
 });

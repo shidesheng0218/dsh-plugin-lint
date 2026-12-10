@@ -56,12 +56,19 @@ export async function refreshPublicMatrix({
   fetchImpl = fetch,
 } = {}) {
   if (!cacheDir) return { ok: false, reason: 'no-cache-dir' };
-  mkdirSync(cacheDir, { recursive: true });
+  let preparingCache = true;
   try {
+    mkdirSync(cacheDir, { recursive: true });
+    preparingCache = false;
     const result = await syncMatrix({ source, outDir: cacheDir, fetchImpl });
     return { ok: true, generatedAt: result.manifest?.generatedAt, files: result.filesWritten };
   } catch (error) {
-    return { ok: false, reason: error?.code || 'sync-failed', message: error?.message };
+    const cacheFailure = preparingCache || ['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'ENOTDIR'].includes(error?.code);
+    return {
+      ok: false,
+      reason: cacheFailure ? 'MATRIX_CACHE_UNWRITABLE' : error?.code || 'sync-failed',
+      message: cacheFailure ? 'The matrix cache could not be prepared or written.' : 'The matrix refresh could not complete.',
+    };
   }
 }
 
@@ -83,7 +90,9 @@ export function maybeRefreshInBackground({
   const age = snapshotAgeMs(cacheDir, now);
   if (age < maxAgeMs) return { started: false, reason: 'fresh' };
   const promise = refreshPublicMatrix({ cacheDir, source, now, fetchImpl });
-  if (typeof onDone === 'function') promise.then(onDone, () => {});
+  // Consume both refresh rejection and observer failure, even when callers
+  // intentionally ignore the returned promise. Keep that promise observable.
+  void promise.then((result) => onDone?.(result)).catch(() => {});
   return { started: true, promise };
 }
 

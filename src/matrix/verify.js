@@ -28,6 +28,8 @@ export async function verifyCells({ cells, probe, verifier = { workflow: 'local'
     confirmed: 0,
     disputed: 0,
     errors: 0,
+    skipped: 0,
+    skippedCells: [],
     cells: [],
     verifier,
   };
@@ -35,6 +37,17 @@ export async function verifyCells({ cells, probe, verifier = { workflow: 'local'
   async function worker() {
     while (queue.length > 0) {
       const cell = queue.shift();
+      if (cell.run.outcome === 'error') {
+        report.skippedCells.push({
+          cacheKey: cell.cacheKey,
+          plugin: cell.plugin.name,
+          dsh: cell.dsh.version,
+          composition: cell.dsh.composition,
+          reason: 'infrastructure-error',
+        });
+        report.skipped += 1;
+        continue;
+      }
       const entry = {
         cacheKey: cell.cacheKey,
         plugin: cell.plugin.name,
@@ -73,8 +86,11 @@ export async function verifyMatrix({ cellsDir, sample = 0.2, seed = 1, all = fal
   const damaged = reads.filter((entry) => !entry.ok);
   if (damaged.length > 0) throw new ToolError('VERIFICATION_INPUT_INVALID', `Cannot read ${damaged.length} cell file(s).`);
   const candidates = reads.filter((entry) => entry.kind === 'v2' && entry.cell.run.trust !== 'verified').map((entry) => entry.cell);
-  const selected = sampleCells(candidates, { sample, seed, all });
-  const report = await verifyCells({ cells: selected, probe, verifier, concurrency });
+  // Only completed observations enter sampling/comparison. Infrastructure
+  // inputs are accounted separately, including when sample is zero.
+  const selected = sampleCells(candidates.filter((cell) => cell.run.outcome === 'completed'), { sample, seed, all });
+  const errors = candidates.filter((cell) => cell.run.outcome === 'error');
+  const report = await verifyCells({ cells: [...selected, ...errors], probe, verifier, concurrency });
   report.seed = seed;
   report.sample = sample;
   return report;

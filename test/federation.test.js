@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { createCell } from '../src/matrix/cell.js';
 import { cellFilePath, writeCell } from '../src/matrix/cells.js';
 import { exportPublicArtifact } from '../src/matrix/export.js';
-import { applyVerification, sampleCells, verifyCells } from '../src/matrix/verify.js';
-import { cellInput, completedObservation, PROVENANCE } from './matrix-helpers.js';
+import { applyVerification, sampleCells, verifyCells, verifyMatrix } from '../src/matrix/verify.js';
+import { cellInput, completedObservation, PROVENANCE, v1ActiveVerified } from './matrix-helpers.js';
 
 function confirmedEntry(cell, overrides = {}) {
   return {
@@ -94,4 +94,63 @@ test('offline publication applies trusted verification and revalidates the artif
   const updated = JSON.parse(readFileSync(cellFilePath(join(dir, 'cells'), cell), 'utf8'));
   assert.equal(updated.run.trust, 'verified');
   assert.equal(updated.run.verification.runId, PROVENANCE.runId);
+});
+
+
+function errorCell() {
+  return createCell(cellInput({ composition: 'web', observation: {
+    outcome: 'error', error: { code: 'PROBE_TIMEOUT', message: 'timed out' }, durationMs: 1,
+  } }));
+}
+
+test('verifyCells skips infrastructure-error inputs without a result or promotion', async () => {
+  const failed = errorCell();
+  assert.equal(failed.result, undefined);
+  const completed = createCell(cellInput());
+  const calls = [];
+  const report = await verifyCells({ cells: [failed, completed], probe: async (cell) => {
+    calls.push(cell.cacheKey);
+    return completedObservation();
+  } });
+  assert.deepEqual(calls, [completed.cacheKey]);
+  assert.equal(report.checked, 1);
+  assert.equal(report.confirmed, 1);
+  assert.equal(report.disputed, 0);
+  assert.equal(report.errors, 0);
+  assert.equal(report.skipped, 1);
+  assert.equal(report.skippedCells[0].cacheKey, failed.cacheKey);
+  assert.equal(report.skippedCells[0].reason, 'infrastructure-error');
+  assert.equal(report.cells.length, 1);
+  assert.throws(() => applyVerification(failed, report.skippedCells[0], { trustedVerifier: true }),
+    (error) => error.code === 'VERIFICATION_REPORT_MISMATCH');
+  assert.equal(failed.run.trust, 'self-reported');
+});
+
+test('verifyMatrix compares completed candidates only and keeps error skips outside sampling', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-verify-mixed-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const completed = createCell(cellInput());
+  const failed = errorCell();
+  const verified = applyVerification(createCell(cellInput({ dsh: { version: '0.3.0', source: 'npm', composition: 'headless' } })),
+    confirmedEntry(createCell(cellInput({ dsh: { version: '0.3.0', source: 'npm', composition: 'headless' } }))), { trustedVerifier: true });
+  writeCell(root, completed);
+  writeCell(root, failed);
+  writeCell(root, verified);
+  writeFileSync(join(root, 'legacy.json'), JSON.stringify(v1ActiveVerified()));
+  const calls = [];
+  const probe = async (cell) => { calls.push(cell.cacheKey); return completedObservation(); };
+  const report = await verifyMatrix({ cellsDir: root, all: true, probe });
+  assert.deepEqual(calls, [completed.cacheKey]);
+  assert.equal(report.checked, report.confirmed + report.disputed + report.errors);
+  assert.equal(report.checked, 1);
+  assert.equal(report.skipped, 1);
+  assert.equal(report.skippedCells[0].reason, 'infrastructure-error');
+  const sampled = await verifyMatrix({ cellsDir: root, sample: 0, probe });
+  assert.equal(sampled.checked, 0);
+  assert.equal(sampled.skipped, 1);
+  assert.equal(calls.length, 1);
+  writeFileSync(join(root, 'damaged.json'), '{');
+  await assert.rejects(verifyMatrix({ cellsDir: root, all: true, probe }),
+    (error) => error.code === 'VERIFICATION_INPUT_INVALID');
+  assert.equal(calls.length, 1, 'damaged input fails before any comparison');
 });

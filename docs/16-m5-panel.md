@@ -1,5 +1,7 @@
 # 16 · M5 面板：把矩阵放进设置页
 
+> 历史记录：本文保留 2026-10 M5 阶段的矩阵、测试数与截图结果，不代表当前版本的重新验收。当前使用说明见 panel README；发布状态以 [docs/17 §11（2026-11-13）](17-release.md#11-040--panel-020-发布记录2026-11-13) 为准：lint 0.4.0 与 panel 0.2.0 已手工发布。下文的 0.1.5 / 0.1.6 说明是当时的状态。
+
 代码在 [panel/](../panel/)，说明见 [panel/README.md](../panel/README.md)。
 
 ## 1. 它做什么
@@ -97,6 +99,6 @@ node scripts/matrix/bundle-panel-data.mjs          # 把本地矩阵快照进 pa
 dsh plugin --profile <profile> add <panel 目录绝对路径>   # 从 checkout 安装
 ```
 
-npm 上的面板版本是 **0.1.5**（2026-10-21 发布）；工作区的 0.1.6 **未发布**（registry 没有 0.1.6，见 [docs/17](17-release.md)）。从 npm 安装时只用聚合数据，逐插件矩阵需要本地快照：先跑上面的 bundle 脚本，或用 `DSH_PLUGIN_LINT_INDEX` 指向一个本地 `matrix-index.json`。
+2026-10 历史状态：npm 上的面板版本是 **0.1.5**（2026-10-21 发布）；工作区的 0.1.6 **未发布**（registry 没有 0.1.6，见 [docs/17](17-release.md)）。从 npm 安装时只用聚合数据，逐插件矩阵需要本地快照：先跑上面的 bundle 脚本，或用 `DSH_PLUGIN_LINT_INDEX` 指向一个本地 `matrix-index.json`。
 
 面板已声明兼容 0.2.0-rc.2 与 0.2.1-alpha.2（依据是上表的实测挂载结果，不是自报）。
