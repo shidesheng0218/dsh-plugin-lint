@@ -8,7 +8,7 @@
 
 **Conformance checks and a compatibility matrix for DeepSeek Harness plugins: what the code declares, what it publishes, and what the host does with it.**
 
-Zero runtime dependencies. 458 tests. Zero false positives across the 80 official `@deepseek-ai/*` packages. Peer-admission verdicts match the host's own semver check 80 for 80.
+Zero runtime dependencies. 484 tests. Zero false positives across the 80 official `@deepseek-ai/*` packages. Peer-admission verdicts match the host's own semver check 80 for 80.
 
 [Rules](#the-rules) · [Probe](#the-probe) · [Matrix](#the-compatibility-matrix) · [Freshness](#matrix-freshness) · [Panel](#the-panel) · [v0.3 analysis (experimental)](#v03-analysis-experimental) · [Federation](#federation) · [中文](#中文)
 
@@ -444,7 +444,7 @@ It is not "the last one wins" — the later plugin is discarded whole. And becau
 
 The panel reads two data files: the full matrix snapshot when one exists locally (`data/matrix-index.json`, overridable with `DSH_PLUGIN_LINT_INDEX`), and the aggregate that ships in the npm package (`data/aggregate.json`, counts only). **An npm-installed panel therefore shows the ecosystem counts and marks installed plugins as uncovered; per-plugin rows need a local matrix snapshot.** The npm release is panel 0.2.0 (published 2026-11-13), which includes the server-side action guards described in [docs/16](docs/16-m5-panel.md). Older 0.1.x releases predate those guards and hardcode `--profile desktop`; do not install one into a profile that runs untrusted plugins.
 
-With no per-plugin data, the page still shows the matrix overview: 50 plugins across 2 DSH versions, with 80 of 100 cells active on 0.2.0-rc.2 and 72 of 100 on 0.2.1-alpha.2.
+With no per-plugin data, the page still shows the matrix overview: 50 plugins across 2 DSH versions, with 80 of 100 cells active on 0.2.0-rc.2 and 72 of 100 on 0.2.1-alpha.2 (matrix snapshot 2026-10-16).
 
 ```bash
 node scripts/matrix/bundle-panel-data.mjs          # snapshot the local matrix into the package
@@ -512,13 +512,13 @@ Every report names packages, so the project follows one rule (ADR D-001): **name
 ## Development
 
 ```bash
-npm test                 # node --test test/*.test.js: 458 cases across 54 files
+npm test                 # node --test test/*.test.js: 484 cases across 54 files
 npm run test:coverage    # lines >=85%, branches >=80%, functions >=80%
 npm run e2e:official     # zero-false-positive baseline against official packages (needs npm access)
 npm run package:smoke    # pack both tarballs, install them, run every bin and entry point
 ```
 
-At this revision the suite has **458 node:test cases across 54 files**, coverage is gated at lines ≥85%, branches ≥80%, functions ≥80%, and the measured run is **95.3% lines / 86.2% branches / 96.1% functions** (0.4.0 release measurement; the case count is current). `npm test` passes from a plain shell and from inside a DSH shell — the panel tests isolate ambient `DSH_*` variables, and the CLI tests build fixtures in temporary directories. The count is measured, not aspirational; re-run the command if you need the current number.
+At this revision the suite has **484 node:test cases across 54 files**, coverage is gated at lines ≥85%, branches ≥80%, functions ≥80%, and the measured run is **95.2% lines / 86.8% branches / 96.5% functions** (measured 2026-12-10 on this revision). `npm test` passes from a plain shell and from inside a DSH shell — the panel tests isolate ambient `DSH_*` variables, and the CLI tests build fixtures in temporary directories. The count is measured, not aspirational; re-run the command if you need the current number.
 
 `npm run e2e:official` is the acceptance test that matters: it lints the official `@deepseek-ai/*` packages, which are the reference implementation of the documented practices. **Any error-level finding on them is a bug in a rule, not in the package.** The CI job fetches the packages from npm first:
 
@@ -537,7 +537,7 @@ Apache-2.0. See [NOTICE](NOTICE) for the data derived from DeepSeek Harness (MIT
 
 **给 DeepSeek Harness 插件做合规体检与兼容性实测的工具链：只陈述检测到的事实，每条结论都带文件、行号、证据和官方出处。**
 
-零运行时依赖，458 个测试。80 个官方 `@deepseek-ai/*` 包零误报，peer 准入判定与宿主自身的 semver 检查 80/80 一致。
+零运行时依赖，484 个测试。80 个官方 `@deepseek-ai/*` 包零误报，peer 准入判定与宿主自身的 semver 检查 80/80 一致。
 
 五个工具，各回答一个问题：
 
@@ -653,7 +653,7 @@ tool-beta: Error: tool "collide_probe" is already registered
 
 面板读两个数据文件：本地存在全量矩阵快照时读 `data/matrix-index.json`（可用 `DSH_PLUGIN_LINT_INDEX` 覆盖），否则读 npm 包里随附的 `data/aggregate.json`（只有计数）。**因此从 npm 安装的面板只显示聚合数据，逐插件矩阵列需要本地快照。** npm 上的面板版本是 0.2.0（2026-11-13 发布），包含 [docs/16](docs/16-m5-panel.md) 描述的服务端动作校验。更早的 0.1.x 没有这些校验且硬编码 `--profile desktop`，不要把它装进运行不受信插件的 profile。
 
-没有逐插件数据时，页面仍展示矩阵全景：50 个插件 × 2 个版本，0.2.0-rc.2 上 100 格里 80 格 active，0.2.1-alpha.2 上 72 格 active。
+没有逐插件数据时，页面仍展示矩阵全景：50 个插件 × 2 个版本，0.2.0-rc.2 上 100 格里 80 格 active，0.2.1-alpha.2 上 72 格 active（矩阵快照 2026-10-16）。
 
 它用这个项目的 linter 检查自己是 0 发现（13 checks）：只有 react 来自浏览器模块表，没有引入任何 Harness Client 包，颜色只用 `--dsw-alias-*` 令牌（带回退）。视觉验证抓到两个代码评审没发现的 bug，见 [docs/16](docs/16-m5-panel.md)。
 
@@ -747,12 +747,12 @@ composite action 把同一套能力带进 CI。`comment: true` 需要 job 的 `p
 ### 测试
 
 ```bash
-npm test   # node --test test/*.test.js：458 个用例，54 个文件
+npm test   # node --test test/*.test.js：484 个用例，54 个文件
 npm run test:coverage   # 行 ≥85%、分支 ≥80%、函数 ≥80%
 npm run package:smoke   # 打包两个 tarball、安装、运行全部 bin 与入口
 ```
 
-当前 revision 的实测：458 个 `node:test` 用例、54 个测试文件，覆盖率门禁为行 ≥85%、分支 ≥80%、函数 ≥80%，0.4.0 发布实测行 95.3% / 分支 86.2% / 函数 96.1%（用例数为当前值），普通 shell 与 DSH shell 里均通过（panel 测试隔离 ambient `DSH_*` 变量；CLI 测试在临时目录造 fixture）。需要当前数字时直接跑 `npm test`。
+当前 revision 的实测：484 个 `node:test` 用例、54 个测试文件，覆盖率门禁为行 ≥85%、分支 ≥80%、函数 ≥80%，2026-12-10 实测行 95.2% / 分支 86.8% / 函数 96.5%，普通 shell 与 DSH shell 里均通过（panel 测试隔离 ambient `DSH_*` 变量；CLI 测试在临时目录造 fixture）。需要当前数字时直接跑 `npm test`。
 
 ### 文档
 
