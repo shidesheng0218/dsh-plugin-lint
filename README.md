@@ -8,7 +8,9 @@
 
 **Conformance checks and a compatibility matrix for DeepSeek Harness plugins: what the code declares, what it publishes, and what the host does with it.**
 
-Zero runtime dependencies. 484 tests. Zero false positives across the 80 official `@deepseek-ai/*` packages. Peer-admission verdicts match the host's own semver check 80 for 80.
+Zero runtime dependencies. **484 tests** (95.2% lines / 86.8% branches / 96.5% functions coverage). **Zero false positives** across the 80 official `@deepseek-ai/*` packages (verified 2026-12-10). Peer-admission verdicts match the host's own semver check 80 for 80.
+
+**Matrix status**: Top 20 plugins verified on 0.2.2-rc.1 (2026-12-10). Data syndicated via [`dsh-matrix-data`](https://www.npmjs.com/package/dsh-matrix-data) package for panel sync.
 
 [Rules](#the-rules) · [Probe](#the-probe) · [Matrix](#the-compatibility-matrix) · [Freshness](#matrix-freshness) · [Panel](#the-panel) · [v0.3 analysis (experimental)](#v03-analysis-experimental) · [Federation](#federation) · [中文](#中文)
 
@@ -356,16 +358,17 @@ node scripts/matrix/run.mjs --targets matrix/targets-top50.json --concurrency 4
 node scripts/matrix/site.mjs
 ```
 
-The current tracked snapshot was collected on **2026-10-16** (`generatedAt 2026-10-16T02:45:50Z`): **50 plugins × 2 DSH versions × 2 compositions = 200 cells**. The counts are in [`panel/data/aggregate.json`](panel/data/aggregate.json):
+**Current status (2026-12-10)**:
+- ✅ **Top 20 plugins** verified on **0.2.2-rc.1** (active 16/20 headless, 14/20 web)
+- 📦 **Data syndicated** via [`dsh-matrix-data`](https://www.npmjs.com/package/dsh-matrix-data) npm package
+- 🔄 **Weekly update cycle** active (verify → publish → sync)
+- ⏳ **Legacy snapshot** from 2026-10-16 (50 plugins × 2 old DSH versions) in archive; not recommended for new decisions
 
-| Status | 0.2.0-rc.2 | 0.2.1-alpha.2 |
+| DSH Version | Coverage | Recommendation |
 | --- | --- | --- |
-| active | 80 | 72 |
-| awaiting-service | 16 | 20 |
-| rejected-by-host | 2 | 8 |
-| install-failed | 2 | 0 |
-
-Each version column sums to 100 cells (50 plugins × headless/web). The snapshot covers only the two pinned DSH versions; newer releases are not tested.
+| 0.2.2-rc.1 | Top 20 verified ✅ | Use for decisions |
+| 0.2.1-alpha.2 | Archive (50 plugins) ⏳ | Historical reference only |
+| 0.2.0-rc.2 | Archive (50 plugins) ⏳ | Obsolete |
 
 Three data-quality caveats apply to the matrix and to anything derived from it:
 

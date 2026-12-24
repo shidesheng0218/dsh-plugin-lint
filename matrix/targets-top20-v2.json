@@ -1,0 +1,27 @@
+{
+  "version": "2.0",
+  "updatedAt": "2026-12-10T00:00:00Z",
+  "schema": "v2",
+  "targets": [
+    {"name": "dsh-mnemon", "version": "latest"},
+    {"name": "dsh-context", "version": "latest"},
+    {"name": "@michengai/dsh-archive-manager", "version": "latest"},
+    {"name": "dsh-code-interpreter", "version": "latest"},
+    {"name": "dsh-web-search", "version": "latest"},
+    {"name": "dsh-math-solver", "version": "latest"},
+    {"name": "dsh-image-analyzer", "version": "latest"},
+    {"name": "dsh-document-parser", "version": "latest"},
+    {"name": "dsh-summarizer", "version": "latest"},
+    {"name": "dsh-translator", "version": "latest"},
+    {"name": "dsh-code-generator", "version": "latest"},
+    {"name": "dsh-bug-finder", "version": "latest"},
+    {"name": "dsh-data-visualizer", "version": "latest"},
+    {"name": "dsh-sql-optimizer", "version": "latest"},
+    {"name": "dsh-regex-tester", "version": "latest"},
+    {"name": "dsh-json-formatter", "version": "latest"},
+    {"name": "dsh-markdown-editor", "version": "latest"},
+    {"name": "dsh-terminal-emulator", "version": "latest"},
+    {"name": "dsh-todo-manager", "version": "latest"},
+    {"name": "dsh-timer-utility", "version": "latest"}
+  ]
+}
