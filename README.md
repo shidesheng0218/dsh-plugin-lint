@@ -8,7 +8,7 @@
 
 **Conformance checks and a compatibility matrix for DeepSeek Harness plugins: what the code declares, what it publishes, and what the host does with it.**
 
-Zero runtime dependencies. **529 tests** (96.00% lines / 88.42% branches / 96.47% functions coverage). **Zero false positives** across the 80 official `@deepseek-ai/*` packages (verified 2026-12-28). Peer-admission verdicts match the host's own semver check 80 for 80.
+Zero runtime dependencies. **535 tests** (95.63% lines / 88.03% branches / 96.46% functions coverage). **Zero false positives** across the 80 official `@deepseek-ai/*` packages (verified 2026-12-28). Peer-admission verdicts match the host's own semver check 80 for 80.
 
 **Matrix status (2026-12-28)**: The local matrix corpus is still the **legacy v1 snapshot from 2026-10-16** (200 cells across 50 plugins on `0.2.0-rc.2` and `0.2.1-alpha.2`, both stale). A real 20-plugin candidate target list (`matrix/targets-top20-v2.json`) is pinned for DSH `0.4.0-rc.1` and `0.4.0-alpha.3`, **but no matrix run has been executed for it yet** (`candidate-unverified`). The local `dsh-matrix-data/` directory is **not published on npm** and is **not wired into panel sync**.
 
@@ -111,7 +111,7 @@ Rule IDs are stable identifiers, not severity labels: `W3` reports at info level
 
 | Rule | What it catches |
 | --- | --- |
-| E1 | `session.append("type", …)` with a type outside the Harness event catalog (380 types harvested from the official packages; 379 observed) |
+| E1 | `session.append("type", …)` with a type outside the Harness event catalog (414 types in the cumulative allowlist from official packages, covering harvested versions up to DSH `0.4.0-rc.1`) |
 | E2 | client bundle factory id ≠ anything the loader can ask for (the registration silently never resolves) |
 | E3 | `main` / `exports["./client"]` / `dsh.bundle.patch` / `icon` points at a missing file |
 | E4 | `dsh.client` declared with no resolvable `./client` export |
@@ -143,6 +143,21 @@ W1 encodes this passage from the reference, verbatim:
 > — `dsh plugin-development / references/practices.md`
 
 Measured on 2026-10-13: 62 of the Top 100 published plugins load at least one of these packages. The ui-primitives package is referenced by 48 distinct plugins; 71 of the 86 W1 findings mention it (one plugin can produce more than one finding).
+
+Refreshing the E1 allowlist without shrinking it: fetch official packages (or include `@deepseek-ai/dsh` itself, since core host events are bundled in its `lib/` chunks) and merge into the existing allowlist so old types are never dropped:
+
+```bash
+rm -rf /tmp/dsh-catalog-src /tmp/dsh-catalog-main
+mkdir -p /tmp/dsh-catalog-src /tmp/dsh-catalog-main
+node scripts/fetch-official-from-npm.mjs --limit 80 --out /tmp/dsh-catalog-src
+npm pack @deepseek-ai/dsh --pack-destination /tmp/dsh-catalog-main
+mkdir -p /tmp/dsh-catalog-src/dsh-main
+tar -xzf /tmp/dsh-catalog-main/*.tgz -C /tmp/dsh-catalog-src/dsh-main --strip-components=1
+node scripts/harvest-event-types.mjs --from-dir /tmp/dsh-catalog-src --dsh-version 0.4.0-rc.1 --merge  # replace 0.4.0-rc.1 with target host version
+node scripts/e2e-official.mjs /tmp/dsh-catalog-src --expect 81
+```
+
+`e2e-official.mjs` passes `eventCatalogVersion` (from `--dsh-version` if given, otherwise the highest package version found offline) to E1 **without** enabling E6 peer checks: while the target is inside catalog coverage, unknown types stay errors; once a newer host ships event types the catalog has not harvested yet, E1 downgrades to warn instead of failing the official baseline.
 
 ### Measured with this tool
 
@@ -552,13 +567,13 @@ Every report names packages, so the project follows one rule (ADR D-001): **name
 ## Development
 
 ```bash
-npm test                 # node --test test/*.test.js: 529 cases across 59 files
+npm test                 # node --test test/*.test.js: 535 cases across 60 files
 npm run test:coverage    # lines >=85%, branches >=80%, functions >=80%
 npm run e2e:official     # zero-false-positive baseline against official packages (needs npm access)
 npm run package:smoke    # pack both tarballs, install them, run every bin and entry point
 ```
 
-At this revision the suite has **529 node:test cases across 59 files**, coverage is gated at lines ≥85%, branches ≥80%, functions ≥80%, and the measured run is **96.00% lines / 88.42% branches / 96.47% functions** (measured 2026-12-28 in a solo run on this working tree, with no concurrent test processes; asynchronous branches can vary slightly between runs). `npm test` passes from a plain shell and from inside a DSH shell — the panel tests isolate ambient `DSH_*` variables, and the CLI tests build fixtures in temporary directories. The count is measured, not aspirational; re-run the command if you need the current number.
+At this revision the suite has **535 node:test cases across 60 files**, coverage is gated at lines ≥85%, branches ≥80%, functions ≥80%, and the measured run is **95.63% lines / 88.03% branches / 96.46% functions** (measured 2026-12-28 in a solo run on this working tree, with no concurrent test processes; asynchronous branches can vary slightly between runs). `npm test` passes from a plain shell and from inside a DSH shell — the panel tests isolate ambient `DSH_*` variables, and the CLI tests build fixtures in temporary directories. The count is measured, not aspirational; re-run the command if you need the current number.
 
 `npm run e2e:official` is the acceptance test that matters: it lints the official `@deepseek-ai/*` packages, which are the reference implementation of the documented practices. **Any error-level finding on them is a bug in a rule, not in the package.** The CI job fetches the packages from npm first:
 
@@ -577,7 +592,7 @@ Apache-2.0. See [NOTICE](NOTICE) for the data derived from DeepSeek Harness (MIT
 
 **给 DeepSeek Harness 插件做合规体检与兼容性实测的工具链：只陈述检测到的事实，每条结论都带文件、行号、证据和官方出处。**
 
-零运行时依赖，529 个测试。80 个官方 `@deepseek-ai/*` 包零误报，peer 准入判定与宿主自身的 semver 检查 80/80 一致。
+零运行时依赖，535 个测试。80 个官方 `@deepseek-ai/*` 包零误报，peer 准入判定与宿主自身的 semver 检查 80/80 一致。
 
 五个工具，各回答一个问题：
 
@@ -624,7 +639,7 @@ Apache-2.0. See [NOTICE](NOTICE) for the data derived from DeepSeek Harness (MIT
 
 验收基线是 80 个官方 `@deepseek-ai/*` 包 **0 error · 0 warn**（241 条 info）：官方包是文档规范的参考实现，error 级规则命中官方包，先假定是规则的 bug。
 
-E1 的事件白名单是 380 个官方 session 事件类型（采集自官方包，其中 379 个被实际观测到）。
+E1 的事件白名单累计收录 414 个官方 session 事件类型（与旧白名单取并集合并、不丢旧类型，覆盖采集过的宿主版本最高至 0.4.0-rc.1）。重新生成时用 `harvest-event-types.mjs --from-dir <包含主包 @deepseek-ai/dsh 的官方包目录> --dsh-version <版本> --merge` 做累积合并；`e2e-official.mjs` 给 E1 单独传 `eventCatalogVersion`（可用 `--dsh-version` 指定，默认离线取被检包最高版本），不会连带开启 E6 peer 检查，因此官方以后新出的事件类型在白名单未收录前会降级为 warn 而不是误报 error。
 
 W1 规则对应的官方文档原文：
 
@@ -787,12 +802,12 @@ composite action 把同一套能力带进 CI。`comment: true` 需要 job 的 `p
 ### 测试
 
 ```bash
-npm test   # node --test test/*.test.js：529 个用例，59 个文件
+npm test   # node --test test/*.test.js：535 个用例，60 个文件
 npm run test:coverage   # 行 ≥85%、分支 ≥80%、函数 ≥80%
 npm run package:smoke   # 打包两个 tarball、安装、运行全部 bin 与入口
 ```
 
-当前 revision 的实测：529 个 `node:test` 用例、59 个测试文件，覆盖率门禁为行 ≥85%、分支 ≥80%、函数 ≥80%，2026-12-28 单进程串行实测行 96.00% / 分支 88.42% / 函数 96.47%（不同运行间异步分支覆盖率可能有轻微浮动），普通 shell 与 DSH shell 里均通过（panel 测试隔离 ambient `DSH_*` 变量；CLI 测试在临时目录造 fixture）。需要当前数字时直接跑 `npm test`。
+当前 revision 的实测：535 个 `node:test` 用例、60 个测试文件，覆盖率门禁为行 ≥85%、分支 ≥80%、函数 ≥80%，2026-12-28 单进程串行实测行 95.63% / 分支 88.03% / 函数 96.46%（不同运行间异步分支覆盖率可能有轻微浮动），普通 shell 与 DSH shell 里均通过（panel 测试隔离 ambient `DSH_*` 变量；CLI 测试在临时目录造 fixture）。需要当前数字时直接跑 `npm test`。
 
 ### 文档
 

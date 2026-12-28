@@ -51,3 +51,34 @@ test('one successfully checked package can satisfy --expect 1', (t) => {
   assert.match(result.stdout, /packages checked: 1/);
   assert.match(result.stdout, /PASS/);
 });
+
+test('e2e-official --dsh-version controls E1 catalog coverage without activating E6', (t) => {
+  const dir = fixture(t, {
+    demo: {
+      version: '0.1.0',
+      peerDependencies: { '@deepseek-ai/dsh': '<=0.0.1' },
+    },
+  });
+  writeFileSync(join(dir, 'demo', 'index.js'), 'export function apply(ctx) { ctx.session.append("future-only/brand-new-evt", {}); }\n');
+
+  const covered = run(dir, ['--expect', '1']);
+  assert.equal(covered.status, 1, 'unknown event on a target inside catalog coverage must remain an error');
+  assert.match(covered.stdout, /E1 error/);
+
+  const newerTarget = run(dir, ['--expect', '1', '--dsh-version', '999.0.0']);
+  assert.equal(newerTarget.status, 0, newerTarget.stderr);
+  assert.match(newerTarget.stdout, /PASS/);
+  assert.match(newerTarget.stdout, /event catalog/i);
+  assert.doesNotMatch(newerTarget.stdout, /E6 error/, 'eventCatalogVersion must not trigger E6 peer admission');
+});
+
+test('e2e-official infers newer target version from package versions when --dsh-version is omitted', (t) => {
+  const dir = fixture(t, {
+    demo: { version: '999.0.0' },
+  });
+  writeFileSync(join(dir, 'demo', 'index.js'), 'export function apply(ctx) { ctx.session.append("future-only/another-new-evt", {}); }\n');
+  const result = run(dir, ['--expect', '1']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /E1 warn/);
+  assert.match(result.stdout, /PASS/);
+});

@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintPackage, RULES, toBadge } from '../src/index.js';
 import { maskSource } from '../src/mask.js';
+import { EVENT_CATALOG } from '../src/core/rules.js';
+import { compareVersions, parseVersion } from '../src/core/semver.js';
 
 /** Build a throwaway package on disk and lint it. */
 function fixture(files, options) {
@@ -531,16 +533,30 @@ test('E1 downgrades an unknown type when the target host is newer than the catal
     'package.json': base(),
     'index.js': 'export function apply(ctx) { ctx.session.append("demo/custom", {}); }',
   };
-  assert.equal(fixture(files, { dshVersion: '0.2.1-rc.5' }).findings.find((f) => f.rule === 'E1').level, 'error');
-  const newer = fixture(files, { dshVersion: '0.2.2-rc.1' }).findings.find((f) => f.rule === 'E1');
+  const newest = (EVENT_CATALOG.dshVersions || []).map((raw) => ({ raw, parsed: parseVersion(raw) }))
+    .filter((entry) => entry.parsed)
+    .sort((a, b) => compareVersions(a.parsed, b.parsed)).at(-1)?.raw || '0.0.0';
+  assert.equal(fixture(files, { dshVersion: newest }).findings.find((f) => f.rule === 'E1').level, 'error');
+  const newer = fixture(files, { dshVersion: '999.0.0' }).findings.find((f) => f.rule === 'E1');
   assert.equal(newer.level, 'warn');
-  assert.match(newer.message, /catalog covers up to DSH 0\.2\.1-rc\.5/);
+  assert.match(newer.message, new RegExp('catalog covers up to DSH ' + newest.replace(/\./g, '\\.')));
 });
 
 test('the report carries the ruleset identity', () => {
   const report = fixture({ 'package.json': base(), 'index.js': 'export {}' });
   assert.equal(report.ruleset.rules.includes('E6'), true);
-  assert.deepEqual(report.ruleset.eventCatalog.dshVersions, ['0.2.1-rc.5']);
+  assert.deepEqual(report.ruleset.eventCatalog.dshVersions, EVENT_CATALOG.dshVersions);
+});
+
+test('E1 honors eventCatalogVersion without activating E6 peer checks', () => {
+  const report = fixture({
+    'package.json': base({ peerDependencies: { '@deepseek-ai/dsh': '<=0.0.1' } }),
+    'index.js': 'export function apply(ctx) { ctx.session.append("future-only/event-xyz", {}); }',
+  }, { eventCatalogVersion: '999.0.0' });
+  const e1 = report.findings.find((f) => f.rule === 'E1');
+  assert.equal(e1.level, 'warn');
+  assert.match(e1.message, /999\.0\.0 is newer/);
+  assert.equal(report.findings.some((f) => f.rule === 'E6'), false, 'eventCatalogVersion must not enable the E6 peer gate');
 });
 
 test('E7 checks subpath exports and bin targets that do not exist', () => {

@@ -40,7 +40,8 @@ export const RULES = [
     title: 'appends a session event type that appears nowhere in the official packages',
     doc: DOC.practices,
     check(ctx, options, push) {
-      const coverage = catalogCoverage(options.dshVersion);
+      const eventTarget = options.eventCatalogVersion || options.dshVersion;
+      const coverage = catalogCoverage(eventTarget);
       for (const file of ctx.jsFiles) {
         for (const site of appendCallSites(file.masked, file.strings)) {
           if (!EVENT_TYPE_RE.test(site.type)) continue;
@@ -50,7 +51,7 @@ export const RULES = [
             file: file.path,
             line: site.line,
             message: 'session.append("' + site.type + '", ...): this type does not appear anywhere in the official Harness packages (' + EVENT_TYPES.size + ' types observed).'
-              + (coverage.covered ? '' : ' The catalog covers up to DSH ' + coverage.newest + '; the target ' + options.dshVersion + ' is newer.'),
+              + (coverage.covered ? '' : ' The catalog covers up to DSH ' + coverage.newest + '; the target ' + eventTarget + ' is newer.'),
             evidence: '.append("' + site.type + '", ...)',
             hint: 'The reference asks plugins not to append session events with a new type: a live Session.append() cannot set ignorable: true, so a log holding an unknown type can refuse to reopen. The allowlist is harvested, not authoritative — if this type is legitimate, it is a gap in the rule, not in your plugin.'
               + (coverage.covered ? '' : ' A newer host may have added this type; treat this as a review hint, not an error.'),

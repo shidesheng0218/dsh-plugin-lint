@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintPackage } from '../src/index.js';
+import { EVENT_CATALOG } from '../src/core/rules.js';
+import { compareVersions, parseVersion } from '../src/core/semver.js';
 
 function fail(message) {
   console.error('official baseline: ' + message);
@@ -12,12 +14,17 @@ function fail(message) {
 const args = process.argv.slice(2);
 let dir;
 let expected;
+let explicitDshVersion;
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index];
   if (arg === '--expect') {
     const value = args[++index];
     if (!/^\d+$/.test(value || '')) fail('--expect needs a non-negative integer');
     expected = Number(value);
+  } else if (arg === '--dsh-version') {
+    const value = args[++index];
+    if (!value || !parseVersion(value)) fail('--dsh-version needs a valid exact semver version');
+    explicitDshVersion = value;
   } else if (arg.startsWith('-')) {
     fail('unknown option: ' + arg);
   } else if (dir === undefined) {
@@ -32,6 +39,18 @@ if (!existsSync(DIR)) fail('no fixtures at ' + DIR + ' — run scripts/extract-o
 const targets = readdirSync(DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => join(DIR, entry.name));
 if (targets.length === 0) fail('no packages found; refusing a 0-package PASS');
 
+let inferredVersion = explicitDshVersion;
+if (!inferredVersion) {
+  for (const target of targets) {
+    try {
+      const version = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8')).version;
+      const parsed = parseVersion(version);
+      if (!parsed) continue;
+      if (!inferredVersion || compareVersions(parsed, parseVersion(inferredVersion)) > 0) inferredVersion = version;
+    } catch { /* lintPackage reports unreadable packages in loadErrors below */ }
+  }
+}
+
 const byRule = new Map();
 const errors = [];
 const loadErrors = [];
@@ -39,7 +58,7 @@ let checked = 0;
 for (const target of targets) {
   let report;
   try {
-    report = lintPackage(target);
+    report = lintPackage(target, inferredVersion ? { eventCatalogVersion: inferredVersion } : {});
   } catch (error) {
     loadErrors.push({ target, message: error.message });
     continue;
@@ -53,6 +72,7 @@ for (const target of targets) {
 }
 
 console.log('packages checked: ' + checked);
+console.log('event catalog: covers DSH ' + (EVENT_CATALOG.dshVersions || []).join(', ') + ' · baseline target ' + (inferredVersion || 'unspecified'));
 for (const failure of loadErrors) console.error('failed to load ' + failure.target + ': ' + failure.message);
 console.log('\nfindings by rule');
 for (const [key, count] of [...byRule.entries()].sort()) console.log('  ' + String(count).padStart(4) + '  ' + key);
