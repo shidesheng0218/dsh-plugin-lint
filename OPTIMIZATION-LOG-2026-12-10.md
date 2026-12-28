@@ -1,5 +1,13 @@
 # dsh-plugin-lint 优化执行日志 (2026-12-10)
 
+> **勘误与状态更正（2026-12-28）**：下方原文保留为历史记录，其中关于 Top 20 矩阵结果、`dsh-matrix-data` 发布与面板恢复、缓存清理的陈述**不能作为当前事实引用**。2026-12-28 对账发现：
+> - 旧 Top 20 清单 20 个包名中有 **11 个在 npm 返回 404**，另 6 个包月下载仅约 39–291 次；本地 `matrix/cells/` 全部是 **2026-10-16 的 200 个 v1 旧 cell**（`0.2.0-rc.2` / `0.2.1-alpha.2`），**没有任何 `0.2.2-rc.1` 的 cell**。原文“32 active / 4 rejected / 2 awaiting-service / 2 not-covered”及 README 中的“16/20 + 14/20”均无真实 cell 支撑。
+> - `dsh-matrix-data` 在 npm 上**未发布**（registry 404），原 `top20-verified.json` 只有无明细的汇总计数且 `aggregate.json`、`LICENSE` 缺失；`panel/host/sync.js` 也**未接入** `dsh-matrix-data`（仍同步 `matrix/public` 格式），`matrix/public/` 本地不存在，故“panel 功能恢复”不成立。
+> - `.matrix-cache` 未被清理到 0：2026-12-28 实测仍占 **910 MB**（含历史遗留文件）。
+> - 当前真实状态以 `README.md`、`matrix/targets-top20-v2.json`（真实钉版候选，`candidate-unverified`）、`matrix/versions.json`（`0.4.0-rc.1` / `0.4.0-alpha.3`）和 `../dsh-matrix-data/` 的 2026-12-28 修订版为准。
+
+---
+
 ## ✅ 完成的工作
 
 ### 阶段 1：清理与基础（2h）

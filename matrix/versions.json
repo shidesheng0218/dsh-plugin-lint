@@ -1,15 +1,16 @@
 {
-  "$comment": "DSH versions the matrix tests against. Pinned explicitly: following latest would make historical cells incomparable.",
+  "$comment": "DSH versions the matrix targets next. Pinned explicitly from npm dist-tags on 2026-12-28; following latest would make historical cells incomparable. No v2 cells have been collected for these versions yet.",
+  "updatedAt": "2026-12-28",
   "versions": [
     {
-      "version": "0.2.0-rc.2",
+      "version": "0.4.0-rc.1",
       "channel": "mainline",
-      "note": "the version the desktop app ships"
+      "note": "npm dist-tag latest on 2026-12-28 (published 2026-12-26); 0 matrix cells collected yet"
     },
     {
-      "version": "0.2.1-alpha.2",
+      "version": "0.4.0-alpha.3",
       "channel": "frontier",
-      "note": "newest published alpha"
+      "note": "npm dist-tag alpha on 2026-12-28 (published 2026-12-26); 0 matrix cells collected yet"
     }
   ]
 }

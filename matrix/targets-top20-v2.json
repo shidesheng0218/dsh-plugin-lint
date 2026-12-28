@@ -1,27 +1,329 @@
 {
-  "version": "2.0",
-  "updatedAt": "2026-12-10T00:00:00Z",
-  "schema": "v2",
+  "version": "2.1",
+  "schema": "candidate-pins-v1",
+  "status": "candidate-unverified",
+  "verified": false,
+  "updatedAt": "2026-12-28",
+  "count": 20,
+  "selection": {
+    "sourcePool": "matrix/targets-top50.json (2026-10-13 community Top 50 download pool)",
+    "poolSize": 50,
+    "downloadsSource": "https://api.npmjs.org/downloads/point/last-month/<package>",
+    "downloadsWindow": {
+      "start": "2026-11-27",
+      "end": "2026-12-26"
+    },
+    "resolvedFromRegistryAt": "2026-12-28",
+    "manifestCheck": "Full registry version manifest checked for all top 25; every selected target declares dsh.bundle.",
+    "unrankedCount": 0,
+    "scopeNote": "Top 20 by last-month downloads within the 50-package candidate pool, not a fresh global crawl of all 4,508 ecosystem entries. Initial 429 responses on 5 packages succeeded on rate-limited retry (HTTP 200)."
+  },
+  "matrixRun": null,
+  "dshTargetVersions": [
+    "0.4.0-rc.1",
+    "0.4.0-alpha.3"
+  ],
   "targets": [
-    {"name": "dsh-mnemon", "version": "latest"},
-    {"name": "dsh-context", "version": "latest"},
-    {"name": "@michengai/dsh-archive-manager", "version": "latest"},
-    {"name": "dsh-code-interpreter", "version": "latest"},
-    {"name": "dsh-web-search", "version": "latest"},
-    {"name": "dsh-math-solver", "version": "latest"},
-    {"name": "dsh-image-analyzer", "version": "latest"},
-    {"name": "dsh-document-parser", "version": "latest"},
-    {"name": "dsh-summarizer", "version": "latest"},
-    {"name": "dsh-translator", "version": "latest"},
-    {"name": "dsh-code-generator", "version": "latest"},
-    {"name": "dsh-bug-finder", "version": "latest"},
-    {"name": "dsh-data-visualizer", "version": "latest"},
-    {"name": "dsh-sql-optimizer", "version": "latest"},
-    {"name": "dsh-regex-tester", "version": "latest"},
-    {"name": "dsh-json-formatter", "version": "latest"},
-    {"name": "dsh-markdown-editor", "version": "latest"},
-    {"name": "dsh-terminal-emulator", "version": "latest"},
-    {"name": "dsh-todo-manager", "version": "latest"},
-    {"name": "dsh-timer-utility", "version": "latest"}
+    {
+      "rank": 1,
+      "name": "billion-context",
+      "version": "0.1.219",
+      "integrity": "sha512-Ax/9CVu3ktR2Iva+lmquFxu2XBHM1oQhAwRkG8c/au/fSRv13+VGo8vruOVnZB+Jzyk/EySP502XcE8PFm394Q==",
+      "downloadsLastMonth": 2664738,
+      "dshBundle": true
+    },
+    {
+      "rank": 2,
+      "name": "dshmarket",
+      "version": "1.89.1",
+      "integrity": "sha512-efmz6cWHluuTTLvE3F5PlRl0/SJTeWEFvycHC2zUiOzjvkReXmHOiVcpxFfq2y8lbXWSH8nh37R8UlFuQMgPPQ==",
+      "downloadsLastMonth": 1251411,
+      "dshBundle": true
+    },
+    {
+      "rank": 3,
+      "name": "dsh-context",
+      "version": "0.101.1",
+      "integrity": "sha512-IBGgAHnHUOm8o7gMPG4JyhOHAvBgg7yiTwut7efCJwb4vDJbrQSaOxp8JTW3n7Bfx6UR/AzmYQRcfdEkL166DQ==",
+      "downloadsLastMonth": 587110,
+      "dshBundle": true
+    },
+    {
+      "rank": 4,
+      "name": "dsh-better-sidebar",
+      "version": "0.37.0",
+      "integrity": "sha512-075mhJt7zeXyOoms9l2d2UDyhLfHEs9SQ1VceZkiX7rCHEFm/kNqoorRXJkxOqkelliyGpFHai5yt2tqN5fR3w==",
+      "downloadsLastMonth": 346934,
+      "dshBundle": true
+    },
+    {
+      "rank": 5,
+      "name": "dsh-pet",
+      "version": "0.4.14",
+      "integrity": "sha512-WczLAFqCipnkobCtiGqd0GUivif+iafLOhHQuiBP+p4sEN9Qp14opYmidlvPcgqKiV8bdpPM64SYMhTUwolHpA==",
+      "downloadsLastMonth": 266617,
+      "dshBundle": true
+    },
+    {
+      "rank": 6,
+      "name": "dsh-mcp-connector",
+      "version": "0.2.136",
+      "integrity": "sha512-CX3q0+t7/Z7+8re3PmCvvs/9d2xx3nBiN1mzd5xQWEQP3NchAaml6dw3oQCytkblUjTNaigU2sfOeucXlwTyEw==",
+      "downloadsLastMonth": 247862,
+      "dshBundle": true
+    },
+    {
+      "rank": 7,
+      "name": "dsh-cost-meter",
+      "version": "1.9.135",
+      "integrity": "sha512-LNGOX7HI/8dKQsugv330AQq0lLE2ZlU7/AjGnKb35TAN9KwmAbEqiytnjsl5IzPu61OSk66rc8Q/GmHnR568Xw==",
+      "downloadsLastMonth": 243057,
+      "dshBundle": true
+    },
+    {
+      "rank": 8,
+      "name": "dsh-free-search",
+      "version": "1.6.8",
+      "integrity": "sha512-fcFjW4Xgq3zFxqwWOO3Dy5NnCz+rv//AjY8DrV6sNnB0BqDo7hw/j73XtJhznsXg/mxlRlQ1Z4+4krsiQdaGAg==",
+      "downloadsLastMonth": 198747,
+      "dshBundle": true
+    },
+    {
+      "rank": 9,
+      "name": "dsh-mnemon",
+      "version": "1.0.8",
+      "integrity": "sha512-eu9FXvzIG92oYuGjCFXJ9ll6QxNYxLgTcWkyPme5h8+ax+m+adjeR61FBUQ/xvQt+xKHCy6eHgoDgcoRVinrEw==",
+      "downloadsLastMonth": 175483,
+      "dshBundle": true
+    },
+    {
+      "rank": 10,
+      "name": "dsh-whale-widget",
+      "version": "0.4.3",
+      "integrity": "sha512-RHuOCgzPvH8kVSStN66j/X7ZfSWyarjVolTeDXPAZyyoZu2CahSTKoIY/CEN5f67Xe094TmGuaSs543tolOzyQ==",
+      "downloadsLastMonth": 173026,
+      "dshBundle": true
+    },
+    {
+      "rank": 11,
+      "name": "@liustack/modlens",
+      "version": "3.28.1",
+      "integrity": "sha512-kADwMILJsPNw43FKETCwYM1Nsvq4MbsKbIXBApiIUqUL2HhTKSwuetE/uxePJE/XfVdpnIuZ2cqKPdcVQD3cvQ==",
+      "downloadsLastMonth": 172465,
+      "dshBundle": true
+    },
+    {
+      "rank": 12,
+      "name": "dsh-image-gen",
+      "version": "0.15.0",
+      "integrity": "sha512-9daHCsQ6Mhnm2vaxCOs0h3VcjOqtVw8q9PgMxxX8p56ebaD8CYnrQOvNy3pjKk+sqmiRSlR+fAavFMxO2vYoOA==",
+      "downloadsLastMonth": 136214,
+      "dshBundle": true
+    },
+    {
+      "rank": 13,
+      "name": "dsh-plugin-wallpaper-engine",
+      "version": "1.5.6",
+      "integrity": "sha512-j1Q8ClmzmQmv2ujVpZWeyBUqk0miQ3FndABjJvM/kzEcNLJAWkUr6rce8Mot5d74i7buXU+FJnamr8JxWaZBnw==",
+      "downloadsLastMonth": 132812,
+      "dshBundle": true
+    },
+    {
+      "rank": 14,
+      "name": "@michengai/dsh-archive-manager",
+      "version": "1.12.2",
+      "integrity": "sha512-PS4F0PU36V2ytfuNO+8/zvc4EfLkQ8kD8VmqHn7etjcj9GUc2+i7T97AyO+m/q0Ys5qlbFBA4gYNo2UItV0Xiw==",
+      "downloadsLastMonth": 127977,
+      "dshBundle": true
+    },
+    {
+      "rank": 15,
+      "name": "@michengai/dsh-skills-manager",
+      "version": "1.5.29",
+      "integrity": "sha512-I1LS0DelsGAjujrstziMmyBHf3HEKmWgrTm1a5e45syVylwS1dwAX+eKRzejh8mt0G/G/Ysx+UBLi+Ft33Uddg==",
+      "downloadsLastMonth": 126813,
+      "dshBundle": true
+    },
+    {
+      "rank": 16,
+      "name": "@xmanrui/dsh-im",
+      "version": "5.16.1",
+      "integrity": "sha512-i4EufAmdtcb0Rj6nsnWvflGLDC2Em6PqYQ0Nq9rfr3uk276OAWIo69ii72ODnx+ISzCVmW7WmPCmZ1Jztkl5hg==",
+      "downloadsLastMonth": 121259,
+      "dshBundle": true
+    },
+    {
+      "rank": 17,
+      "name": "@vectorize-io/hindsight-coding-agents",
+      "version": "0.10.1",
+      "integrity": "sha512-m4ePdq5VPcQHppfbJIWaWLbkv2i9u5ZJPCW0Epyn467R81YRR92H9JUzdLehcp9VIe2xq78x4UnkTVDLQnHa0g==",
+      "downloadsLastMonth": 120055,
+      "dshBundle": true
+    },
+    {
+      "rank": 18,
+      "name": "@linxin666/dsh-client-ui-skill-explorer",
+      "version": "0.4.41",
+      "integrity": "sha512-X9jF/YXjMd4/XOuSHkr8upxmrNPFsjLNLNM3PCO5MqvFjXCB2fObu/HWG35vizwXrD3+cHpkMFI6ceqlh7Qnhg==",
+      "downloadsLastMonth": 96808,
+      "dshBundle": true
+    },
+    {
+      "rank": 19,
+      "name": "dsh-rewind-plugin",
+      "version": "0.30.1",
+      "integrity": "sha512-Aya22XogC8PYioNowFY2JRvYComrG59xqEiFLwPGKtLghVr+UwtbQl6KIAdYA/J3bENdqXppuBQPWyFrirnbCg==",
+      "downloadsLastMonth": 88218,
+      "dshBundle": true
+    },
+    {
+      "rank": 20,
+      "name": "dsh-univer-office",
+      "version": "0.8.3",
+      "integrity": "sha512-z6yo0K9Q/rVhmqITTTr4dLlKE327BDcFiGHXhM0Uv3fj+KEpyldjLECEXnZ0sqO/B27uzfAQZf1gTvj8wXFQlA==",
+      "downloadsLastMonth": 82368,
+      "dshBundle": true
+    }
+  ],
+  "unranked": [],
+  "previousTargetsAudit": [
+    {
+      "name": "dsh-mnemon",
+      "httpStatus": 200,
+      "disposition": "selected",
+      "latestVersion": "1.0.8",
+      "downloadsLastMonth": 175483,
+      "reason": "Real npm plugin with dsh.bundle; ranks in the new Top 20 candidate set."
+    },
+    {
+      "name": "dsh-context",
+      "httpStatus": 200,
+      "disposition": "selected",
+      "latestVersion": "0.101.1",
+      "downloadsLastMonth": 587110,
+      "reason": "Real npm plugin with dsh.bundle; ranks in the new Top 20 candidate set."
+    },
+    {
+      "name": "@michengai/dsh-archive-manager",
+      "httpStatus": 200,
+      "disposition": "selected",
+      "latestVersion": "1.12.2",
+      "downloadsLastMonth": 127977,
+      "reason": "Real npm plugin with dsh.bundle; ranks in the new Top 20 candidate set."
+    },
+    {
+      "name": "dsh-code-interpreter",
+      "httpStatus": 200,
+      "disposition": "below-top20-downloads",
+      "latestVersion": "0.0.1",
+      "downloadsLastMonth": 39,
+      "reason": "Package exists on npm but its last-month downloads are far below the Top 20 cutoff; removed from candidate list."
+    },
+    {
+      "name": "dsh-web-search",
+      "httpStatus": 200,
+      "disposition": "below-top20-downloads",
+      "latestVersion": "0.1.2",
+      "downloadsLastMonth": 291,
+      "reason": "Package exists on npm but its last-month downloads are far below the Top 20 cutoff; removed from candidate list."
+    },
+    {
+      "name": "dsh-math-solver",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-image-analyzer",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-document-parser",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-summarizer",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-translator",
+      "httpStatus": 200,
+      "disposition": "below-top20-downloads",
+      "latestVersion": "0.1.0",
+      "downloadsLastMonth": 68,
+      "reason": "Package exists on npm but its last-month downloads are far below the Top 20 cutoff; removed from candidate list."
+    },
+    {
+      "name": "dsh-code-generator",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-bug-finder",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-data-visualizer",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-sql-optimizer",
+      "httpStatus": 200,
+      "disposition": "below-top20-downloads",
+      "latestVersion": "0.1.0",
+      "downloadsLastMonth": 48,
+      "reason": "Package exists on npm but its last-month downloads are far below the Top 20 cutoff; removed from candidate list."
+    },
+    {
+      "name": "dsh-regex-tester",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-json-formatter",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-markdown-editor",
+      "httpStatus": 200,
+      "disposition": "below-top20-downloads",
+      "latestVersion": "1.0.1",
+      "downloadsLastMonth": 162,
+      "reason": "Package exists on npm but its last-month downloads are far below the Top 20 cutoff; removed from candidate list."
+    },
+    {
+      "name": "dsh-terminal-emulator",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    },
+    {
+      "name": "dsh-todo-manager",
+      "httpStatus": 200,
+      "disposition": "below-top20-downloads",
+      "latestVersion": "0.6.1",
+      "downloadsLastMonth": 149,
+      "reason": "Package exists on npm but its last-month downloads are far below the Top 20 cutoff; removed from candidate list."
+    },
+    {
+      "name": "dsh-timer-utility",
+      "httpStatus": 404,
+      "disposition": "not-found-on-npm",
+      "reason": "Registry returned HTTP 404 on 2026-12-28; placeholder name does not resolve to a published package."
+    }
   ]
 }

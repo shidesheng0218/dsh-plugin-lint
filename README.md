@@ -10,7 +10,7 @@
 
 Zero runtime dependencies. **484 tests** (95.2% lines / 86.8% branches / 96.5% functions coverage). **Zero false positives** across the 80 official `@deepseek-ai/*` packages (verified 2026-12-10). Peer-admission verdicts match the host's own semver check 80 for 80.
 
-**Matrix status**: Top 20 plugins verified on 0.2.2-rc.1 (2026-12-10). Data syndicated via [`dsh-matrix-data`](https://www.npmjs.com/package/dsh-matrix-data) package for panel sync.
+**Matrix status (2026-12-28)**: The local matrix corpus is still the **legacy v1 snapshot from 2026-10-16** (200 cells across 50 plugins on `0.2.0-rc.2` and `0.2.1-alpha.2`, both stale). A real 20-plugin candidate target list (`matrix/targets-top20-v2.json`) is pinned for DSH `0.4.0-rc.1` and `0.4.0-alpha.3`, **but no matrix run has been executed for it yet** (`candidate-unverified`). The local `dsh-matrix-data/` directory is **not published on npm** and is **not wired into panel sync**.
 
 [Rules](#the-rules) · [Probe](#the-probe) · [Matrix](#the-compatibility-matrix) · [Freshness](#matrix-freshness) · [Panel](#the-panel) · [v0.3 analysis (experimental)](#v03-analysis-experimental) · [Federation](#federation) · [中文](#中文)
 
@@ -358,19 +358,23 @@ node scripts/matrix/run.mjs --targets matrix/targets-top50.json --concurrency 4
 node scripts/matrix/site.mjs
 ```
 
-**Current status (2026-12-10)**:
-- ✅ **Top 20 plugins** verified on **0.2.2-rc.1** (active 16/20 headless, 14/20 web)
-- 📦 **Data syndicated** via [`dsh-matrix-data`](https://www.npmjs.com/package/dsh-matrix-data) npm package
-- 🔄 **Weekly update cycle** active (verify → publish → sync)
-- ⏳ **Legacy snapshot** from 2026-10-16 (50 plugins × 2 old DSH versions) in archive; not recommended for new decisions
+**Current status (2026-12-28)**:
+- **Real local corpus**: 200 legacy v1 cells on disk, collected **2026-10-16** across 50 plugins × 2 compositions on `0.2.0-rc.2` and `0.2.1-alpha.2` (100 cells per DSH version). These are `legacy-unpinned` for recommendation and stale; use for historical reference only.
+- **New Top 20 candidate pins (not yet run)**: `matrix/targets-top20-v2.json` pins 20 real npm plugins by exact `version` and SRI `integrity`, ranked by npm last-month downloads (`2026-11-27` to `2026-12-26`) inside the existing 50-plugin candidate pool (`matrix/targets-top50.json`). Every selected package declares `dsh.bundle` in its full registry manifest. Status is `candidate-unverified`, `verified: false`, `matrixRun: null`.
+- **Earlier `0.2.2-rc.1` Top 20 claim superseded**: 11 of the 20 package names in the 2026-12-10 placeholder list return HTTP 404 on npm; 6 more exist but have only ~39–291 downloads in the last month. Full per-name dispositions are recorded in `previousTargetsAudit` of `matrix/targets-top20-v2.json`. No `0.2.2-rc.1` cells exist in the local matrix corpus.
+- **Target DSH versions**: `matrix/versions.json` now pins `0.4.0-rc.1` (`mainline`, npm `latest` on 2026-12-28) and `0.4.0-alpha.3` (`frontier`, npm `alpha` on 2026-12-28). Current local cell coverage for both versions is **0 / 20**.
+- **Data distribution and cadence**: `dsh-matrix-data/` is an unpublished local package directory (npm `dsh-matrix-data` returns 404); panel sync still reads the versioned `matrix/public` manifest format (`panel/host/sync.js`), not `dsh-matrix-data`. `.github/workflows/matrix-refresh.yml` runs weekly discovery only; named-cell upload and PR creation run **only** on manual `workflow_dispatch` with `publish_named_data=true`. `matrix/public/` is not present in this checkout.
 
-| DSH Version | Coverage | Recommendation |
+| DSH Version | Local evidence (2026-12-28) | Recommendation |
 | --- | --- | --- |
-| 0.2.2-rc.1 | Top 20 verified ✅ | Use for decisions |
-| 0.2.1-alpha.2 | Archive (50 plugins) ⏳ | Historical reference only |
-| 0.2.0-rc.2 | Archive (50 plugins) ⏳ | Obsolete |
+| `0.4.0-rc.1` | 0 cells; 20 pinned candidates ready to probe | Do not infer compatibility yet; run the candidate matrix first |
+| `0.4.0-alpha.3` | 0 cells; 20 pinned candidates ready to probe | Do not infer compatibility yet; run the candidate matrix first |
+| `0.2.1-alpha.2` | Legacy v1 corpus (50 plugins, 2026-10-16) | Historical reference only |
+| `0.2.0-rc.2` | Legacy v1 corpus (50 plugins, 2026-10-16) | Historical reference only |
 
-Three data-quality caveats apply to the matrix and to anything derived from it:
+Four data-quality caveats apply to the matrix and to anything derived from it:
+
+- **`status` plugin coverage counts names across all local cells, regardless of DSH version.** For example, `status --targets matrix/targets-top20-v2.json` reports `plugins.covered: 20` because those package names appear in the old `0.2.0`/`0.2.1` v1 cells — **not** because `0.4.0-rc.1` or `0.4.0-alpha.3` were tested. Check the per-version table in `status` (and treat v1 cells as legacy).
 
 - **Recorded version ≠ loaded version.** A cell records `plugin.version` from the registry at collection time, but the probe installs by bare package name. In **23 of the 200 cells** the recorded version differs from the version the cell notes was actually loaded (e.g. `dsh-context` records 0.72.0 while 0.71.0 was installed). The `reproduce` command in a cell does not pin a version, so rerunning it today can test a different release.
 - **The per-plugin data is not in the repository.** `matrix/cells/` and `matrix/index/` are gitignored. A clean clone contains the target list and the aggregate counts, not the cells; rebuilding them needs network access, npm and the probe.
