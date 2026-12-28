@@ -10,7 +10,7 @@
  */
 
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/;
-const PARTIAL_RE = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?$/;
+const PARTIAL_RE = /^(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z.-]+))?$/;
 
 export function parseVersion(text) {
   const match = VERSION_RE.exec(String(text ?? '').trim());
@@ -55,10 +55,13 @@ function version(major, minor = 0, patch = 0, prerelease = []) {
 function parsePartial(text) {
   const match = PARTIAL_RE.exec(text);
   if (!match) return null;
+  const wildcard = (value) => value !== undefined && /^[xX*]$/.test(value);
+  if (match[4] !== undefined && (wildcard(match[2]) || wildcard(match[3]) || match[3] === undefined)) return null;
+  if (wildcard(match[2]) && match[3] !== undefined && !wildcard(match[3])) return null;
   return {
     major: Number(match[1]),
-    minor: match[2] === undefined ? undefined : Number(match[2]),
-    patch: match[3] === undefined ? undefined : Number(match[3]),
+    minor: match[2] === undefined || wildcard(match[2]) ? undefined : Number(match[2]),
+    patch: match[3] === undefined || wildcard(match[3]) ? undefined : Number(match[3]),
     prerelease: match[4] ? match[4].split('.') : [],
   };
 }
@@ -67,22 +70,27 @@ function floor(partial) {
   return version(partial.major, partial.minor ?? 0, partial.patch ?? 0, partial.prerelease);
 }
 
-function nextMajor(partial) { return version(partial.major + 1, 0, 0); }
-function nextMinor(partial) { return version(partial.major, (partial.minor ?? 0) + 1, 0); }
-function nextPatch(partial) { return version(partial.major, partial.minor ?? 0, (partial.patch ?? 0) + 1); }
+function floorZero(partial) {
+  return version(partial.major, partial.minor ?? 0, partial.patch ?? 0, partial.prerelease.length ? partial.prerelease : ['0']);
+}
 
+function nextMajorZero(partial) { return version(partial.major + 1, 0, 0, ['0']); }
+function nextMinorZero(partial) { return version(partial.major, (partial.minor ?? 0) + 1, 0, ['0']); }
+function nextPatchZero(partial) { return version(partial.major, partial.minor ?? 0, (partial.patch ?? 0) + 1, ['0']); }
+
+// Bounds match node-semver's includePrerelease: true desugaring (the host's peer gate).
 function caretBounds(partial) {
-  const lower = { op: '>=', version: floor(partial) };
-  let upper;
-  if (partial.major > 0) upper = nextMajor(partial);
-  else if ((partial.minor ?? 0) > 0) upper = nextMinor(partial);
-  else upper = nextPatch(partial);
+  const full = partial.minor !== undefined && partial.patch !== undefined;
+  const lowerPre = partial.prerelease.length ? partial.prerelease : (full && partial.major > 0 ? [] : ['0']);
+  const lower = { op: '>=', version: version(partial.major, partial.minor ?? 0, partial.patch ?? 0, lowerPre) };
+  const upper = partial.major > 0 || partial.minor === undefined ? nextMajorZero(partial)
+    : (partial.minor > 0 || partial.patch === undefined ? nextMinorZero(partial) : nextPatchZero(partial));
   return [lower, { op: '<', version: upper }];
 }
 
 function tildeBounds(partial) {
   const lower = { op: '>=', version: floor(partial) };
-  const upper = partial.minor === undefined ? nextMajor(partial) : nextMinor(partial);
+  const upper = partial.minor === undefined ? nextMajorZero(partial) : nextMinorZero(partial);
   return [lower, { op: '<', version: upper }];
 }
 
@@ -92,25 +100,26 @@ function bareBounds(partial) {
   if (partial.minor !== undefined && partial.patch !== undefined) {
     return [{ op: '=', version: floor(partial) }];
   }
-  const lower = { op: '>=', version: floor(partial) };
-  const upper = partial.minor === undefined ? nextMajor(partial) : nextMinor(partial);
-  return [lower, { op: '<', version: upper }];
+  return [
+    { op: '>=', version: floorZero(partial) },
+    { op: '<', version: partial.minor === undefined ? nextMajorZero(partial) : nextMinorZero(partial) },
+  ];
 }
 
 function operatorBounds(op, partial) {
   if (partial.major === undefined) return [];
+  const full = partial.minor !== undefined && partial.patch !== undefined;
   const exact = floor(partial);
-  if (op === '>=') return [{ op: '>=', version: exact }];
+  const lowerZero = floorZero(partial);
+  if (op === '>=') return [{ op: '>=', version: full ? exact : lowerZero }];
   if (op === '>') {
-    if (partial.patch !== undefined) return [{ op: '>', version: exact }];
-    if (partial.minor !== undefined) return [{ op: '>=', version: nextMinor(partial) }];
-    return [{ op: '>=', version: nextMajor(partial) }];
+    if (full) return [{ op: '>', version: exact }];
+    return [{ op: '>=', version: partial.minor !== undefined ? nextMinorZero(partial) : nextMajorZero(partial) }];
   }
-  if (op === '<') return [{ op: '<', version: exact }];
+  if (op === '<') return [{ op: '<', version: full ? exact : lowerZero }];
   if (op === '<=') {
-    if (partial.patch !== undefined) return [{ op: '<=', version: exact }];
-    if (partial.minor !== undefined) return [{ op: '<', version: nextMinor(partial) }];
-    return [{ op: '<', version: nextMajor(partial) }];
+    if (full) return [{ op: '<=', version: exact }];
+    return [{ op: '<', version: partial.minor === undefined ? nextMajorZero(partial) : nextMinorZero(partial) }];
   }
   if (op === '=') return bareBounds(partial);
   return null;
@@ -134,10 +143,13 @@ function parseHyphen(left, right) {
   const a = parsePartial(left);
   const b = parsePartial(right);
   if (!a || !b || a.major === undefined || b.major === undefined) return null;
-  const bounds = [{ op: '>=', version: floor(a) }];
-  if (b.patch !== undefined) bounds.push({ op: '<=', version: floor(b) });
-  else if (b.minor !== undefined) bounds.push({ op: '<', version: nextMinor(b) });
-  else bounds.push({ op: '<', version: nextMajor(b) });
+  const bounds = [{ op: '>=', version: floorZero(a) }];
+  if (b.patch !== undefined) {
+    bounds.push(b.prerelease.length
+      ? { op: '<=', version: floor(b) }
+      : { op: '<', version: nextPatchZero(b) });
+  } else if (b.minor !== undefined) bounds.push({ op: '<', version: nextMinorZero(b) });
+  else bounds.push({ op: '<', version: nextMajorZero(b) });
   return bounds;
 }
 

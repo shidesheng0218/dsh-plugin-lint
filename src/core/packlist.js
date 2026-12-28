@@ -54,14 +54,40 @@ function matches(pattern, relPath) {
     : false;
 }
 
-function ruleState(rules, relPath, initial) {
+function matchesIgnore(pattern, relPath) {
+  const raw = String(pattern).trim();
+  const hasTrailingSlash = /\/+$/.test(raw);
+  const withoutTrailingSlash = raw.replace(/\/+$/, '');
+  const anchored = withoutTrailingSlash.startsWith('/') || withoutTrailingSlash.includes('/');
+  const normalized = normalizePath(raw);
+  if (!normalized) return false;
+  const segments = relPath.split('/');
+  const isGlob = normalized.includes('*') || normalized.includes('?') || normalized.includes('[');
+  if (hasTrailingSlash) {
+    const dirs = [];
+    for (let i = 1; i < segments.length; i += 1) dirs.push(segments.slice(0, i).join('/'));
+    if (anchored) return dirs.some((dir) => matches(normalized, dir));
+    return dirs.some((dir) => {
+      const base = dir.split('/').pop();
+      return isGlob ? globToRegExp(normalized).test(base) : base === normalized;
+    });
+  }
+  if (anchored) return matches(normalized, relPath);
+  if (isGlob) {
+    const regex = globToRegExp(normalized);
+    return segments.some((segment) => regex.test(segment));
+  }
+  return segments.includes(normalized);
+}
+
+function ruleState(rules, relPath, initial, matcher = matches) {
   let state = initial;
   for (const raw of rules) {
     let pattern = String(raw).trim();
     if (!pattern) continue;
     const negated = pattern.startsWith('!');
     if (negated) pattern = pattern.slice(1);
-    if (matches(pattern, relPath)) state = !negated;
+    if (matcher(pattern, relPath)) state = !negated;
   }
   return state;
 }
@@ -165,10 +191,7 @@ export function buildPacklist(dir, manifest) {
         for (const group of groups) {
           const rel = normalizePath(relative(group.base, absolute));
           if (rel === '' || rel.startsWith('..')) continue;
-          if (ruleState(group.rules, rel, false)) {
-            ignored = true;
-            break;
-          }
+          ignored = ruleState(group.rules, rel, ignored, matchesIgnore);
         }
         if (intrinsic(relPath, main) || (included && !ignored)) paths.add(relPath);
       } catch {

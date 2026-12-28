@@ -266,7 +266,7 @@ The package ships `schema/dsh-manifest.schema.json` (subpath `@shidesheng0218/ds
 }
 ```
 
-The baseline fingerprint is `sha256(rule + file + normalized evidence)` and deliberately excludes the line number, so reformatting or rebuilding does not revive a suppressed finding. Every report still prints how many findings the baseline suppressed.
+The baseline fingerprint is `sha256(package + rule + file + normalized evidence)` and deliberately excludes the package version and line number, so reformatting or rebuilding does not revive a suppressed finding or apply another package's suppression. Every report still prints how many findings the baseline suppressed. Baselines from earlier versions without package identity remain valid for one package; regenerate them before applying them to a multi-package run. SARIF `partialFingerprints` use the `dshPluginLint/v2` key with package-scoped hashes.
 
 To run the checkout instead of the npm release, use `node bin/dsh-plugin-lint.mjs <dir>`. Commands in this README that start with `node scripts/` also run from a **checkout** — the matrix runner, the probe, the upgrade preview, and the report builders read files the npm package does not ship.
 
@@ -745,7 +745,7 @@ node bin/dsh-plugin-lint.mjs --profile ~/.dsh/profiles/default  # 对已安装 p
 
 矩阵新鲜度三件套只对维护者：`status` 报告每个固定 DSH 版本的格子数、数据年龄与过期标记（`--registry` 额外对照 dist-tags 漂移）；`watch` 把新 DSH 版本和插件新发布解析成一份可钉版重跑的队列（含 integrity），本身不跑矩阵；`diff` 比较两次跑批，error 单列成 `errorTransitions`，v1 旧格进 `notComparable`。
 
-baseline 的指纹是 `sha256(rule + file + 归一化 evidence)`，不含行号：格式化或重新构建不会让已抑制的问题复活；报告仍会显示被 baseline 抑制的数量。
+baseline 的指纹是 `sha256(package + rule + file + 归一化 evidence)`，不含包版本和行号：格式化或重新构建不会让已抑制的问题复活，也不会把甲包的抑制误用到乙包；报告仍会显示被 baseline 抑制的数量。早期版本生成的不含包身份的 baseline 仍可用于单包检查；用于多包检查前必须重新生成。SARIF 的 `partialFingerprints` 使用 `dshPluginLint/v2` 键。
 
 composite action 把同一套能力带进 CI。`comment: true` 需要 job 的 `pull-requests: write`，只会创建一条评论并原地更新；`sarif: dsh-plugin-lint.sarif` 会写出 SARIF，再由 `codeql-action/upload-sarif` 上传（该 job 另需 `security-events: write`，upload 的 major 版本以 GitHub 文档为准）。npm 包同时带 `schema/dsh-manifest.schema.json`（子路径 `@shidesheng0218/dsh-plugin-lint/schema/dsh-manifest.schema.json`）；把 `$schema` 指向它，编辑器就能在 CI 之前校验 `dsh` 块。
 
