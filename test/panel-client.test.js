@@ -264,3 +264,26 @@ test('browser actions include the server-required explicit action header', async
   assert.equal(action.options.headers['x-dsh-plugin-lint-action'], '1');
   assert.deepEqual(JSON.parse(action.options.body), { action: 'isolate', plugin: 'demo', confirmed: true });
 });
+
+test('partial matrix payload surfaces counts in view model and renders an explicit partial warning', () => {
+  const { context, factory } = loadClient();
+  const hooks = createHooks();
+  const partial = { expectedCells: 4, exportedCells: 2, omittedErrorCells: 2, notRunCells: 0 };
+  const data = payload({ matrix: matrix({ plugins: 2, partial }) });
+  const model = context.buildPanelModel(data);
+  assert.deepEqual(model.ecosystem.partial, partial);
+
+  const { Panel, props } = mountPanel(context, factory, hooks.React);
+  const render = () => { hooks.reset(); return Panel(props); };
+  render();
+  hooks.states[0] = { phase: 'ready', data };
+  hooks.states[4] = { phase: 'unavailable' };
+  const text = textOf(render());
+  assert.match(text, /Partial matrix snapshot/);
+  assert.match(text, /2 of 4 expected cells/);
+  assert.match(text, /Compatibility is not established for omitted cells/i);
+
+  hooks.states[0] = { phase: 'ready', data: payload() };
+  const strictText = textOf(render());
+  assert.doesNotMatch(strictText, /Partial matrix snapshot/);
+});

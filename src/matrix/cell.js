@@ -7,7 +7,14 @@ export function createCell(input) {
   const { artifact, dsh, observation } = input;
   const composition = input.composition || dsh.composition || observation.composition;
   const probeVersion = input.probeVersion || PROBE_VERSION;
-  const cacheKey = cacheKeyFor({ artifact, dshVersion: dsh.version, composition, probeVersion });
+  const observationIdentity = input.observationIdentity;
+  const cacheKey = cacheKeyFor({
+    artifact,
+    dshVersion: dsh.version,
+    composition,
+    probeVersion,
+    ...(observationIdentity !== undefined ? { identity: observationIdentity } : {}),
+  });
   const cell = {
     schemaVersion: CELL_SCHEMA_VERSION,
     cacheKey,
@@ -36,6 +43,15 @@ export function createCell(input) {
     },
     reproduce: observation.reproduce,
   };
+  if (observationIdentity !== undefined) {
+    cell.probe.identity = {
+      version: observationIdentity.version,
+      tools: observationIdentity.tools,
+      backend: observationIdentity.backend,
+      isolation: observationIdentity.isolation,
+      adapter: observationIdentity.adapter,
+    };
+  }
   if (input.verification) cell.run.verification = input.verification;
   if (input.dispute) cell.run.dispute = input.dispute;
   if (observation.outcome === 'error') {

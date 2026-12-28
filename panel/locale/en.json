@@ -67,6 +67,7 @@
   "tools": "{count} tools",
   "noCapabilities": "No capabilities recorded",
   "matrixUnavailable": "Not covered by the matrix",
+  "partialBody": "Partial matrix snapshot: {exported} of {expected} expected cells shown ({omitted} error cells omitted, {notRun} not run). Compatibility is not established for omitted cells.",
   "yes": "Yes",
   "no": "No"
 }

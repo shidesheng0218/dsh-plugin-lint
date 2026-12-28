@@ -88,6 +88,7 @@ export function createPayload({ profile, matrix, checkedAt }) {
       plugins: matrix.plugins,
       ecosystem: matrix.ecosystem,
       hasPerPluginData: matrix.hasPerPluginData,
+      ...(matrix.partial ? { partial: matrix.partial } : {}),
     },
     upgrade,
     conflicts,

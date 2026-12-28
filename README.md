@@ -8,7 +8,7 @@
 
 **Conformance checks and a compatibility matrix for DeepSeek Harness plugins: what the code declares, what it publishes, and what the host does with it.**
 
-Zero runtime dependencies. **484 tests** (95.2% lines / 86.8% branches / 96.5% functions coverage). **Zero false positives** across the 80 official `@deepseek-ai/*` packages (verified 2026-12-10). Peer-admission verdicts match the host's own semver check 80 for 80.
+Zero runtime dependencies. **529 tests** (96.00% lines / 88.42% branches / 96.47% functions coverage). **Zero false positives** across the 80 official `@deepseek-ai/*` packages (verified 2026-12-28). Peer-admission verdicts match the host's own semver check 80 for 80.
 
 **Matrix status (2026-12-28)**: The local matrix corpus is still the **legacy v1 snapshot from 2026-10-16** (200 cells across 50 plugins on `0.2.0-rc.2` and `0.2.1-alpha.2`, both stale). A real 20-plugin candidate target list (`matrix/targets-top20-v2.json`) is pinned for DSH `0.4.0-rc.1` and `0.4.0-alpha.3`, **but no matrix run has been executed for it yet** (`candidate-unverified`). The local `dsh-matrix-data/` directory is **not published on npm** and is **not wired into panel sync**.
 
@@ -374,7 +374,7 @@ node scripts/matrix/site.mjs
 
 Four data-quality caveats apply to the matrix and to anything derived from it:
 
-- **`status` plugin coverage counts names across all local cells, regardless of DSH version.** For example, `status --targets matrix/targets-top20-v2.json` reports `plugins.covered: 20` because those package names appear in the old `0.2.0`/`0.2.1` v1 cells — **not** because `0.4.0-rc.1` or `0.4.0-alpha.3` were tested. Check the per-version table in `status` (and treat v1 cells as legacy).
+- **Read `status` quality fields, not `covered`, for compatibility claims.** `status` keeps `plugins.covered` for backward compatibility, but it counts *recorded* target names across all local cells (including legacy v1 and infrastructure-error records, and regardless of target DSH version). Use `plugins.validV2` (targets with at least one valid v2 `completed` cell), `plugins.recommendationEligible`, per-version `quality` and `missingValidCompositions`, and `quality.freshness` (per-cell `fresh`/`stale`/`unknown`) instead.
 
 - **Recorded version ≠ loaded version.** A cell records `plugin.version` from the registry at collection time, but the probe installs by bare package name. In **23 of the 200 cells** the recorded version differs from the version the cell notes was actually loaded (e.g. `dsh-context` records 0.72.0 while 0.71.0 was installed). The `reproduce` command in a cell does not pin a version, so rerunning it today can test a different release.
 - **The per-plugin data is not in the repository.** `matrix/cells/` and `matrix/index/` are gitignored. A clean clone contains the target list and the aggregate counts, not the cells; rebuilding them needs network access, npm and the probe.
@@ -386,7 +386,8 @@ Three maintainer commands keep the tracked snapshot honest about its age and cov
 
 ```bash
 node bin/dsh-plugin-matrix.mjs status --cells matrix/cells --targets matrix/targets-top50.json
-# per pinned DSH version: cells, active/rejected/errors, data age, stale flag, missing compositions
+# per DSH version: recorded vs valid v2 completed, legacy / infra-error / damaged counts,
+# verified & recommendation-eligible counts, per-cell fresh/stale/unknown, headless/web breakdown
 
 node bin/dsh-plugin-matrix.mjs status --registry
 # additionally compare covered versions against the registry dist-tags and report drift
@@ -398,7 +399,39 @@ node bin/dsh-plugin-matrix.mjs diff matrix/cells-a matrix/cells-b
 # two runs: status transitions, error transitions, tools/prompt deltas, new/dropped cells
 ```
 
+Runner cache entries now include a versioned observation identity (`cell.probe.identity`: `version`, `tools`, `backend`, `isolation`, `adapter`). A cached cell is reused only when its full identity matches the request — a `tools: false` run never satisfies `tools: true`, and a `host-unsafe` result never satisfies a Docker run (`backend: auto` resolves to Docker and fails closed if Docker is unavailable). `outDir` and `concurrency` do not affect identity. Older v2 cells without `probe.identity` still pass `validateCell` and `readCells`, but `runMatrix` does not reuse them; it re-probes and reports in `summary.legacyCacheIgnored` how many tasks re-probed after finding a legacy-key cache file that could not satisfy the request (legacy files sitting beside a valid identity cache hit do not trigger a rerun and are not counted). Verification probes use the cell's `tools` setting and refuse cross-isolation promotion (`ISOLATION_MISMATCH`) — including legacy v2 cells, which fall back to their recorded `probe.isolation` (unknown/legacy markers are left to the existing trust checks).
+
 `diff` buckets a cell whose `run.outcome` is `error` on exactly one side into `errorTransitions`, so a real regression (`active → rejected-by-host`) is not drowned out by infrastructure flakiness. Legacy v1 cells have no `tools`/`systemPrompt`, so `diff` lists them under `notComparable` instead of inventing empty deltas.
+
+#### What `status` reports (and what it does not)
+
+`status` JSON keeps `schemaVersion: 1` and all earlier fields (`covered`, `cells`, `newestAt`, `ageDays`, `stale`, `missingCompositions`) with additive fields for evidence quality:
+
+- **`plugins`**: `recorded` (same meaning as legacy `covered`: target names with any readable cell, including legacy and error cells), `validV2` (target names with ≥1 valid v2 `completed` cell), `recommendationEligible` (target names with ≥1 individually recommendation-eligible cell), `withoutValidV2` and `legacyOnly` lists. `covered` is not a verified-coverage claim.
+- **`quality` (overall, per-version `versions[i].quality`, and per-composition `compositions.headless` / `compositions.web`)**: `recorded` partitions cleanly into `legacy + infrastructureErrors + validV2Completed`; `identityBound` counts valid v2 cells carrying `probe.identity`; `verified`, `selfReported`, and `recommendationEligible` (reusing the `recommendationEligible()` function, never a second trust rule) are independent attributes. `freshness` (`fresh` / `stale` / `unknown`) is computed per cell from `run.at` against `staleDays`, so a new cell never hides stale peers and a fresh cell is not automatically verified. `missingValidCompositions` lists compositions lacking any valid v2 `completed` observation.
+- **`quality.damaged` and `diagnostics`**: damaged/unreadable files are counted separately and listed by relative filename (no absolute home path leakage); missing/invalid timestamps and future-dated `run.at` values are listed in `diagnostics.timestampIssues` (all fields sanitized and length-capped) and bucketed under `unknown` freshness. `diagnostics.empty: true` means there are zero *readable* evidence cells (even if damaged files or a `run-manifest.json` exist). Invalid `staleDays` (non-finite or negative, e.g. `--stale-days abc`) fails closed with `STATUS_INPUT_INVALID` (exit code 2 on the CLI) rather than reporting everything fresh. `limits` records the interpretation boundaries in both JSON and text output.
+
+#### Strict vs. partial export
+
+Publishing v2 cells with `dsh-plugin-matrix export` (and `scripts/matrix/verify-public.mjs`) is **strict by default**:
+
+- Error cells (`run.outcome: "error"`) fail with `EXPORT_INCOMPLETE` before touching any existing output directory.
+- Damaged/unreadable files and legacy v1 cells fail with `EXPORT_INPUT_INVALID` — **in both strict and partial mode** (partial export never republishes damaged files or upgrades legacy evidence).
+- `expectedCells`, when provided, must be a non-negative safe integer and is checked upfront (`EXPORT_CELL_COUNT_MISMATCH` on `NaN`, strings, floats, or negatives — never an internal `TypeError`); strict mode requires `expectedCells === completed count`, and partial mode rejects `expectedCells` smaller than the number of available completed + error cells so completed observations are never silently dropped.
+
+Passing `--allow-partial` (`allowPartial: true`) explicitly exports **completed cells only** into `cells/`, `index/latest.json`, and `aggregate.json` when some targets errored or were not run (`expectedCells` greater than available cells counts the remainder as `notRunCells`). A partial artifact:
+
+- Includes a machine-checked omission ledger at `index/omissions.json` (hashed in `manifest.artifacts` and synced like any other declared file), with redacted error messages, plus `manifest.partial` and `manifest.expectedCells`.
+- Marks every exported cell copy with `partial: true` and `recommendationEligible: false`, so `recommendationEligible()` and `planUpgrade()` never recommend from it even when a completed observation had `verified` trust. Original cell files on disk are untouched. A partial export with zero missing items produces a normal strict artifact.
+
+`verifyPublicArtifact()` enforces these invariants in both directions: partial artifacts must have consistent counts (`expectedCells = exported + omittedError + notRun`), `manifest.partial.recommendationEligible === false`, non-eligible cells, `index.source.partialCounts` matching `manifest.partial`, and a matching omission ledger; strict artifacts cannot carry partial markers, `partialCounts`, or `index/omissions.json`. **Both modes reject any non-v2 files inside `cells/`** (legacy v1 cells or `run-manifest.json` files), even when declared in `manifest.artifacts`. Both the CLI `sync` and the panel's sync download and hash-verify declared `index/omissions.json` alongside the rest of the artifact.
+
+Partial artifacts are explicitly labeled for humans as well as for planners:
+
+- `index.source.partialCounts` carries `{expectedCells, exportedCells, omittedErrorCells, notRunCells}` inside `index/latest.json`.
+- The settings panel surfaces them (`loadMatrix` → `matrix.partial` in payload → `ecosystem.partial` in the client view model) and renders a highlighted **`Partial matrix snapshot`** warning above the ecosystem counts, alongside the usual historical/not-live labels. Strict payload shape and `loadMatrix` output are unchanged when data is not partial.
+- `site` (`renderSite`) renders a matching **`Partial matrix snapshot`** banner with the expected/exported/omitted/not-run counts above the matrix table.
+- The CLI prints an extra `partial export: ... not recommendation-eligible` summary line after writing a partial artifact.
 
 ### Upgrade preview
 
@@ -519,13 +552,13 @@ Every report names packages, so the project follows one rule (ADR D-001): **name
 ## Development
 
 ```bash
-npm test                 # node --test test/*.test.js: 484 cases across 54 files
+npm test                 # node --test test/*.test.js: 529 cases across 59 files
 npm run test:coverage    # lines >=85%, branches >=80%, functions >=80%
 npm run e2e:official     # zero-false-positive baseline against official packages (needs npm access)
 npm run package:smoke    # pack both tarballs, install them, run every bin and entry point
 ```
 
-At this revision the suite has **484 node:test cases across 54 files**, coverage is gated at lines ≥85%, branches ≥80%, functions ≥80%, and the measured run is **95.2% lines / 86.8% branches / 96.5% functions** (measured 2026-12-10 on this revision). `npm test` passes from a plain shell and from inside a DSH shell — the panel tests isolate ambient `DSH_*` variables, and the CLI tests build fixtures in temporary directories. The count is measured, not aspirational; re-run the command if you need the current number.
+At this revision the suite has **529 node:test cases across 59 files**, coverage is gated at lines ≥85%, branches ≥80%, functions ≥80%, and the measured run is **96.00% lines / 88.42% branches / 96.47% functions** (measured 2026-12-28 in a solo run on this working tree, with no concurrent test processes; asynchronous branches can vary slightly between runs). `npm test` passes from a plain shell and from inside a DSH shell — the panel tests isolate ambient `DSH_*` variables, and the CLI tests build fixtures in temporary directories. The count is measured, not aspirational; re-run the command if you need the current number.
 
 `npm run e2e:official` is the acceptance test that matters: it lints the official `@deepseek-ai/*` packages, which are the reference implementation of the documented practices. **Any error-level finding on them is a bug in a rule, not in the package.** The CI job fetches the packages from npm first:
 
@@ -544,7 +577,7 @@ Apache-2.0. See [NOTICE](NOTICE) for the data derived from DeepSeek Harness (MIT
 
 **给 DeepSeek Harness 插件做合规体检与兼容性实测的工具链：只陈述检测到的事实，每条结论都带文件、行号、证据和官方出处。**
 
-零运行时依赖，484 个测试。80 个官方 `@deepseek-ai/*` 包零误报，peer 准入判定与宿主自身的 semver 检查 80/80 一致。
+零运行时依赖，529 个测试。80 个官方 `@deepseek-ai/*` 包零误报，peer 准入判定与宿主自身的 semver 检查 80/80 一致。
 
 五个工具，各回答一个问题：
 
@@ -743,7 +776,7 @@ node bin/dsh-plugin-lint.mjs --profile ~/.dsh/profiles/default  # 对已安装 p
 
 `--changed` / `--staged` 把 git diff 映射到最近的 `package.json`，monorepo 里只体检 PR 碰过的包。`--pack`、`.tgz` 与 `--from-npm` 强制进入 publish 阶段并体检真实产物：缺失的子路径 export、bin、icon 都按 npm 实际会发布的内容报告，含路径穿越或符号链接的 tarball 会在解包前被拒绝。`--profile` 从 DSH profile 读取运行时版本与已安装 bundle，列出宿主会加载/拒绝哪些插件，并为每个拒绝打印可直接执行的 `dsh plugin allow-version … --accept-risk` 命令；配合 `--exit-code` 时，任何 `will-reject` 都会让命令失败。加 `--candidate <dir>` 可以把一个尚未安装的包也纳入评估（peer 准入 + 与已装插件的静态冲突扫描）；冲突只作为信息提示，不影响退出码。
 
-矩阵新鲜度三件套只对维护者：`status` 报告每个固定 DSH 版本的格子数、数据年龄与过期标记（`--registry` 额外对照 dist-tags 漂移）；`watch` 把新 DSH 版本和插件新发布解析成一份可钉版重跑的队列（含 integrity），本身不跑矩阵；`diff` 比较两次跑批，error 单列成 `errorTransitions`，v1 旧格进 `notComparable`。
+矩阵新鲜度工具只对维护者：`status` 区分“有记录”（`recorded`，含 legacy 与 error，向后兼容的 `covered` 同义）、有效 v2 completed、legacy、基础设施错误、损坏文件与 `recommendationEligible` 计数，并按每个 cell 的 `run.at` 统计 `fresh/stale/unknown`（与 trust 独立；`headless`/`web` 分开统计，`--registry` 额外对照 dist-tags 漂移）；`watch` 把新 DSH 版本和插件新发布解析成一份可钉版重跑的队列（含 integrity），本身不跑矩阵；`diff` 比较两次跑批，error 单列成 `errorTransitions`，v1 旧格进 `notComparable`。`export` 默认严格：有 error cell 时报 `EXPORT_INCOMPLETE`，损坏文件或 v1 一律报 `EXPORT_INPUT_INVALID`（partial 模式也不放行）；显式加 `--allow-partial` 只导出 completed，并把 error 与未执行数量写入带哈希的 `index/omissions.json`，所有导出 cell 标 `recommendationEligible: false`，确保 `planUpgrade` 不会从 partial 产物给出兼容推荐。
 
 baseline 的指纹是 `sha256(package + rule + file + 归一化 evidence)`，不含包版本和行号：格式化或重新构建不会让已抑制的问题复活，也不会把甲包的抑制误用到乙包；报告仍会显示被 baseline 抑制的数量。早期版本生成的不含包身份的 baseline 仍可用于单包检查；用于多包检查前必须重新生成。SARIF 的 `partialFingerprints` 使用 `dshPluginLint/v2` 键。
 
@@ -754,12 +787,12 @@ composite action 把同一套能力带进 CI。`comment: true` 需要 job 的 `p
 ### 测试
 
 ```bash
-npm test   # node --test test/*.test.js：484 个用例，54 个文件
+npm test   # node --test test/*.test.js：529 个用例，59 个文件
 npm run test:coverage   # 行 ≥85%、分支 ≥80%、函数 ≥80%
 npm run package:smoke   # 打包两个 tarball、安装、运行全部 bin 与入口
 ```
 
-当前 revision 的实测：484 个 `node:test` 用例、54 个测试文件，覆盖率门禁为行 ≥85%、分支 ≥80%、函数 ≥80%，2026-12-10 实测行 95.2% / 分支 86.8% / 函数 96.5%，普通 shell 与 DSH shell 里均通过（panel 测试隔离 ambient `DSH_*` 变量；CLI 测试在临时目录造 fixture）。需要当前数字时直接跑 `npm test`。
+当前 revision 的实测：529 个 `node:test` 用例、59 个测试文件，覆盖率门禁为行 ≥85%、分支 ≥80%、函数 ≥80%，2026-12-28 单进程串行实测行 96.00% / 分支 88.42% / 函数 96.47%（不同运行间异步分支覆盖率可能有轻微浮动），普通 shell 与 DSH shell 里均通过（panel 测试隔离 ambient `DSH_*` 变量；CLI 测试在临时目录造 fixture）。需要当前数字时直接跑 `npm test`。
 
 ### 文档
 

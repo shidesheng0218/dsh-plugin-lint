@@ -58,10 +58,19 @@ export function loadMatrix({ indexPath, aggregatePath, now = Date.now() }) {
     routes: [],
     verified: { tools: [], slots: [], routes: [] },
   };
+  const partial = full?.source?.partial === true
+    ? {
+        expectedCells: full.source.partialCounts?.expectedCells ?? null,
+        exportedCells: full.source.partialCounts?.exportedCells ?? null,
+        omittedErrorCells: full.source.partialCounts?.omittedErrorCells ?? null,
+        notRunCells: full.source.partialCounts?.notRunCells ?? null,
+      }
+    : undefined;
   return {
     full: full ? { ...full, plugins } : undefined,
     aggregate,
     hasPerPluginData: full !== undefined,
+    ...(partial ? { partial } : {}),
     generatedAt: source?.generatedAt,
     sourceRunId: full?.source?.runId || aggregate?.sourceRunId,
     dshVersions: source?.dshVersions ?? [],

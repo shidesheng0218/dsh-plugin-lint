@@ -18,14 +18,16 @@ export const USAGE = [
   '  dsh-plugin-matrix status [--cells dir] [--targets file] [--versions file] [--registry] [--stale-days 14] [--json]',
   '  dsh-plugin-matrix watch [--versions file] [--targets file] [--top N] [--dsh <packument>] [--write-versions] [--out queue.json] [--json]',
   '  dsh-plugin-matrix diff <a> <b> [--json]',
-  '  dsh-plugin-matrix export --cells <dir> --conflicts <file> [--out matrix/public] [--run-id id] [--expected-cells n]',
+  '  dsh-plugin-matrix export --cells <dir> --conflicts <file> [--out matrix/public] [--run-id id] [--expected-cells n] [--allow-partial]',
   '  dsh-plugin-matrix sync --source <dir-or-https-url> --out <dir>',
   '  dsh-plugin-matrix verify [--cells dir] [--sample 0.2] [--seed 1] [--all] [--out report.json]',
   '',
   'status reports coverage, data age, and registry drift. watch resolves new DSH/plugin',
   'releases into a refresh queue (it never runs the matrix). diff compares two runs.',
-  'Export validates and sanitizes local v2 evidence. Sync reads only bytes, verifies',
-  'hashes and schemas, then atomically replaces the output. Neither command executes artifacts.',
+  'Export validates and sanitizes local v2 evidence. Strict export rejects error cells; --allow-partial',
+  'writes completed cells plus an omission ledger that is never recommendation-eligible.',
+  'Sync reads only bytes, verifies hashes and schemas, then atomically replaces the output.',
+  'Neither command executes artifacts.',
 ].join('\n');
 
 const argOf = (rest, name, fallback) => {
@@ -90,8 +92,13 @@ export async function runMatrixCli(argv) {
       outDir: argOf(rest, '--out', join(ROOT, 'matrix/public')),
       runId: argOf(rest, '--run-id', 'local-matrix'),
       expectedCells: argOf(rest, '--expected-cells') === undefined ? undefined : Number(argOf(rest, '--expected-cells')),
+      allowPartial: rest.includes('--allow-partial'),
     });
     console.log(`exported ${result.cells} cells and ${result.filesWritten} files`);
+    if (result.manifest.partial) {
+      const p = result.manifest.partial;
+      console.log(`partial export: ${p.exportedCells} of ${p.expectedCells} expected cells exported (${p.omittedErrorCells} omitted errors, ${p.notRunCells} not run); not recommendation-eligible`);
+    }
     return 0;
   }
 

@@ -7,7 +7,7 @@ import { resolveArtifact } from '../probe/artifact-resolver.js';
 import { createProbeEnvironment } from '../probe/environment.js';
 import { probePackage } from '../probe/probe.js';
 import { startStub as startHostStub } from '../probe/dsh-adapter.js';
-import { cacheKeyFor } from './cache.js';
+import { cacheKeyFor, buildObservationIdentity, expectedIsolationForBackend } from './cache.js';
 import { createCell } from './cell.js';
 import { cellFilePath, writeCell } from './cells.js';
 import { readCellAny } from './migrate.js';
@@ -79,6 +79,8 @@ export async function runMatrix({
     throw new ToolError('MATRIX_INPUT_INVALID', 'compositions must contain only headless and/or web.');
   }
   if (!outDir || !cacheRoot) throw new ToolError('MATRIX_INPUT_INVALID', 'outDir and cacheRoot are required.');
+  expectedIsolationForBackend(backend);
+  const observationIdentity = buildObservationIdentity({ tools: useTools, backend });
   const resolved = [];
   for (const target of targets) {
     const artifact = await services.resolveArtifact(inputFor(target, targetMode));
@@ -117,32 +119,55 @@ export async function runMatrix({
   };
   const written = [];
   let invalidCache = 0;
+  let legacyCacheIgnored = 0;
 
-  function cachedCell(task, cacheKey) {
+  function sameObservationIdentity(a, b) {
+    return Boolean(a)
+      && a.version === b.version
+      && a.tools === b.tools
+      && a.backend === b.backend
+      && a.isolation === b.isolation
+      && a.adapter === b.adapter;
+  }
+
+  function cachedCell(task, identity) {
     if (force) return undefined;
+    const cacheKey = cacheKeyFor({ artifact: task.artifact, dshVersion: task.version, composition: task.composition, probeVersion: PROBE_VERSION, identity });
     const path = cellFilePath(cacheRoot, {
       plugin: task.artifact,
       dsh: { version: task.version, composition: task.composition },
       cacheKey,
     });
-    if (!existsSync(path)) return undefined;
-    try {
-      const { kind, cell } = readCellAny(JSON.parse(readFileSync(path, 'utf8')));
-      if (kind !== 'v2' || cell.cacheKey !== cacheKey || cell.run.outcome !== 'completed' || !validateCell(cell).ok) {
+    if (existsSync(path)) {
+      try {
+        const { kind, cell } = readCellAny(JSON.parse(readFileSync(path, 'utf8')));
+        if (kind === 'v2' && cell.cacheKey === cacheKey && cell.run.outcome === 'completed'
+          && validateCell(cell).ok && sameObservationIdentity(cell.probe.identity, identity)) {
+          writeCell(outDir, cell);
+          return { cell, path: cellFilePath(outDir, cell), cached: true };
+        }
         invalidCache += 1;
-        return undefined;
+      } catch {
+        invalidCache += 1;
       }
-      writeCell(outDir, cell);
-      return { cell, path: cellFilePath(outDir, cell), cached: true };
-    } catch {
-      invalidCache += 1;
-      return undefined;
     }
+    const legacyKey = cacheKeyFor({ artifact: task.artifact, dshVersion: task.version, composition: task.composition, probeVersion: PROBE_VERSION });
+    const legacyPath = cellFilePath(cacheRoot, {
+      plugin: task.artifact,
+      dsh: { version: task.version, composition: task.composition },
+      cacheKey: legacyKey,
+    });
+    if (existsSync(legacyPath)) {
+      try {
+        const parsed = JSON.parse(readFileSync(legacyPath, 'utf8'));
+        if (parsed && parsed.schemaVersion === 2) legacyCacheIgnored += 1;
+      } catch { /* damaged legacy files are not counted as reusable legacy evidence */ }
+    }
+    return undefined;
   }
 
   async function execute(task) {
-    const cacheKey = cacheKeyFor({ artifact: task.artifact, dshVersion: task.version, composition: task.composition, probeVersion: PROBE_VERSION });
-    const cached = cachedCell(task, cacheKey);
+    const cached = cachedCell(task, observationIdentity);
     if (cached) return cached;
     let environment;
     let stub;
@@ -162,14 +187,17 @@ export async function runMatrix({
     } finally {
       if (stub?.server) stub.server.close();
     }
+    const cellIsolation = environment?.isolation || expectedIsolationForBackend(backend);
+    const cellIdentity = { ...observationIdentity, backend: cellIsolation, isolation: cellIsolation };
     let cell;
     try {
       cell = createCell({
         artifact: task.artifact,
         dsh: { version: task.version, source: task.version === 'desktop' ? 'desktop' : 'npm', composition: task.composition },
         observation,
-        isolation: environment?.isolation || backend,
+        isolation: cellIsolation,
         probeVersion: PROBE_VERSION,
+        observationIdentity: cellIdentity,
       });
     } catch (error) {
       // A cell that cannot be represented is an infrastructure error for that
@@ -183,8 +211,9 @@ export async function runMatrix({
           entries: [],
           durationMs: observation?.durationMs || 0,
         },
-        isolation: environment?.isolation || backend,
+        isolation: cellIsolation,
         probeVersion: PROBE_VERSION,
+        observationIdentity: cellIdentity,
       });
     }
     const path = writeCell(outDir, cell);
@@ -215,6 +244,7 @@ export async function runMatrix({
     }
   }
   summary.invalidCache = invalidCache;
+  summary.legacyCacheIgnored = legacyCacheIgnored;
   const manifest = buildManifest({
     runId,
     probeVersion: PROBE_VERSION,
@@ -231,6 +261,7 @@ export async function runMatrix({
     }),
   });
   manifest.targetMode = targetMode;
+  manifest.observation = observationIdentity;
   manifest.inputs = summary.inputs;
   manifest.cellCount = written.length;
   manifest.errorCount = summary.errors;

@@ -67,6 +67,7 @@
   "tools": "{count} 个工具",
   "noCapabilities": "未记录能力",
   "matrixUnavailable": "矩阵未覆盖",
+  "partialBody": "部分矩阵快照：仅展示 {expected} 个预期格子中的 {exported} 个（{omitted} 个错误格子未纳入、{notRun} 个未运行）。不能据此判断未纳入格子的兼容性。",
   "yes": "是",
   "no": "否"
 }

@@ -7,6 +7,7 @@ import { validateCell } from './schema.js';
 import { resolveArtifact } from '../probe/artifact-resolver.js';
 import { createProbeEnvironment } from '../probe/environment.js';
 import { probePackage } from '../probe/probe.js';
+import { expectedIsolationForBackend } from './cache.js';
 
 export function sampleCells(cells, { sample = 0.2, seed = 1, all = false } = {}) {
   if (all) return [...cells];
@@ -96,26 +97,51 @@ export async function verifyMatrix({ cellsDir, sample = 0.2, seed = 1, all = fal
   return report;
 }
 
-export function createVerificationProbe({ cacheRoot, backend = 'auto' }) {
+export function createVerificationProbe({ cacheRoot, backend = 'auto', services = {} }) {
+  const resolve = services.resolveArtifact || resolveArtifact;
+  const createEnvironment = services.createProbeEnvironment || createProbeEnvironment;
+  const probe = services.probePackage || probePackage;
   return async (cell) => {
-    const artifact = await resolveArtifact({
+    const tools = cell.probe?.identity ? cell.probe.identity.tools : cell.dsh.composition !== 'web';
+    const expectedIsolation = cell.probe?.identity?.isolation
+      || (['docker', 'host-unsafe'].includes(cell.probe?.isolation) ? cell.probe.isolation : undefined);
+    if (expectedIsolation && expectedIsolation !== expectedIsolationForBackend(backend)) {
+      return {
+        outcome: 'error',
+        error: { code: 'ISOLATION_MISMATCH', message: 'Verification backend isolation differs from the cell observation identity.' },
+        entries: [],
+        durationMs: 0,
+      };
+    }
+    const artifact = await resolve({
       name: cell.plugin.name,
       version: cell.plugin.resolvedVersion,
       integrity: cell.plugin.integrity,
       ...(cell.plugin.local ? { path: cell.plugin.path, local: true } : {}),
     });
-    const environment = await createProbeEnvironment({
+    const environment = await createEnvironment({
       backend,
       workDir: cacheRoot,
       dshDir: cell.dsh.source === 'desktop' ? undefined : join(cacheRoot, 'dsh', cell.dsh.version),
     });
+    if (expectedIsolation && environment.isolation !== expectedIsolation) {
+      try {
+        await environment.destroy();
+      } catch { /* a cleanup failure must not mask ISOLATION_MISMATCH */ }
+      return {
+        outcome: 'error',
+        error: { code: 'ISOLATION_MISMATCH', message: 'Verification environment isolation differs from the cell observation identity.' },
+        entries: [],
+        durationMs: 0,
+      };
+    }
     const dsh = {
       kind: cell.dsh.source === 'desktop' ? 'desktop' : 'npm',
       version: cell.dsh.version,
       source: cell.dsh.source,
       composition: cell.dsh.composition,
     };
-    return probePackage({ artifact, dsh, environment, tools: cell.dsh.composition !== 'web', composition: cell.dsh.composition, audit: true });
+    return probe({ artifact, dsh, environment, tools, composition: cell.dsh.composition, audit: true });
   };
 }
 

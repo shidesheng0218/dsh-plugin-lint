@@ -11,6 +11,7 @@ function summarizeEcosystem(matrix) {
     plugins: matrix.plugins ?? 0,
     generatedAt: matrix.generatedAt,
     sourceRunId: matrix.sourceRunId,
+    partial: matrix.partial || null,
   };
 }
 
@@ -72,6 +73,7 @@ window.__ModuleLoader__.load({
         evidenceMeta: '{composition} · {trust} · {date}',
         ecosystem: 'Ecosystem snapshot',
         ecosystemBody: '{plugins} plugins · snapshot {date} · source {source}',
+        partialBody: 'Partial matrix snapshot: {exported} of {expected} expected cells shown ({omitted} error cells omitted, {notRun} not run). Compatibility is not established for omitted cells.',
         updateAvailable: 'Update available: {latest} (current {current})',
         installed: 'Installed; unverified',
         confirmReinstall: 'Reinstall this plugin?',
@@ -145,6 +147,7 @@ window.__ModuleLoader__.load({
         evidenceMeta: '{composition} · {trust} · {date}',
         ecosystem: '生态兼容性快照',
         ecosystemBody: '{plugins} 个插件 · 快照 {date} · 来源 {source}',
+        partialBody: '部分矩阵快照：仅展示 {expected} 个预期格子中的 {exported} 个（{omitted} 个错误格子未纳入、{notRun} 个未运行）。不能据此判断未纳入格子的兼容性。',
         updateAvailable: '有可用更新：{latest}（当前 {current}）',
         installed: '已安装，尚未验证',
         confirmReinstall: '重新安装这个插件？',
@@ -448,6 +451,12 @@ window.__ModuleLoader__.load({
             actionButtons(row)))),
         React.createElement('section', { style: { marginTop: '24px', borderTop: T.border, paddingTop: '14px' } },
           React.createElement('h3', { style: heading }, t('ecosystem')),
+          ecosystem.partial ? React.createElement('p', { style: { color: T.warn, fontWeight: 600, fontSize: '12px', margin: '4px 0' } }, t('partialBody', {
+            exported: ecosystem.partial.exportedCells ?? '?',
+            expected: ecosystem.partial.expectedCells ?? '?',
+            omitted: ecosystem.partial.omittedErrorCells ?? '?',
+            notRun: ecosystem.partial.notRunCells ?? '?',
+          })) : null,
           React.createElement('p', { style: quiet }, t('ecosystemBody', {
             plugins: ecosystem.plugins,
             date: formatDate(ecosystem.generatedAt) || t('unknown'),

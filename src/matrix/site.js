@@ -53,6 +53,9 @@ export function renderSite(index) {
     '</style></head><body>',
     '<h1>DSH plugin compatibility matrix</h1>',
     `<div class="sub">${cells.length} cells · ${plugins.length} plugins · ${dshVersions.length} DSH versions · generated ${escapeHtml(index.generatedAt)} · source ${escapeHtml(source)}</div>`,
+    ...(index.source?.partial === true
+      ? [`<div class="note" style="border:1px solid #cf222e;padding:.6rem .8rem;border-radius:6px"><strong>Partial matrix snapshot:</strong> ${escapeHtml(index.source.partialCounts?.exportedCells ?? cells.length)} of ${escapeHtml(index.source.partialCounts?.expectedCells ?? '?')} expected cells shown (${escapeHtml(index.source.partialCounts?.omittedErrorCells ?? '?')} error cells omitted, ${escapeHtml(index.source.partialCounts?.notRunCells ?? '?')} not run). This is not a complete matrix and does not establish compatibility for omitted cells.</div>`]
+      : []),
     `<table><thead><tr><th>Plugin</th>${dshVersions.map((version) => `<th>${escapeHtml(version)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`,
     '<div class="note"><strong>Read "awaiting service" as untested, not as broken.</strong> Each composition is shown separately; no best result is selected across headless and web. Host-half probes do not prove browser client-half behavior or security.</div>',
     `<div class="note"><strong>Statuses:</strong> ${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([status, count]) => `${escapeHtml(status)} ${count}`).join(' · ')}</div>`,

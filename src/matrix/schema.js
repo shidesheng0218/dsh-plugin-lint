@@ -1,5 +1,5 @@
 import { isPlainObject } from '../shared/validate.js';
-import { cacheKeyFor } from './cache.js';
+import { cacheKeyFor, OBSERVATION_IDENTITY_VERSION } from './cache.js';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const TRUST = new Set(['self-reported', 'verified', 'disputed']);
@@ -61,6 +61,19 @@ export function validateCell(value) {
   if (object(value.probe, 'probe', errors)) {
     string(value.probe.version, 'probe.version', errors);
     string(value.probe.isolation, 'probe.isolation', errors);
+    if (value.probe.identity !== undefined) {
+      if (object(value.probe.identity, 'probe.identity', errors)) {
+        const identity = value.probe.identity;
+        if (identity.version !== OBSERVATION_IDENTITY_VERSION) errors.push('probe.identity.version is unsupported');
+        if (typeof identity.tools !== 'boolean') errors.push('probe.identity.tools must be boolean');
+        string(identity.backend, 'probe.identity.backend', errors);
+        string(identity.isolation, 'probe.identity.isolation', errors);
+        string(identity.adapter, 'probe.identity.adapter', errors);
+        if (typeof identity.isolation === 'string' && identity.isolation !== value.probe.isolation) {
+          errors.push('probe.identity.isolation must match probe.isolation');
+        }
+      }
+    }
     if (object(value.probe.host, 'probe.host', errors)) {
       string(value.probe.host.os, 'probe.host.os', errors);
       string(value.probe.host.node, 'probe.host.node', errors);
@@ -104,6 +117,7 @@ export function validateCell(value) {
         dshVersion: value.dsh.version,
         composition: value.dsh.composition,
         probeVersion: value.probe.version,
+        ...(value.probe?.identity !== undefined ? { identity: value.probe.identity } : {}),
       });
       if (expected !== value.cacheKey) errors.push('cacheKey does not match the artifact inputs');
     } catch (error) {

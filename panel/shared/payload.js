@@ -15,6 +15,16 @@ export function validatePanelPayload(value) {
     if (value.matrix.sourceRunId !== undefined && typeof value.matrix.sourceRunId !== 'string') errors.push('matrix.sourceRunId must be a string');
     if (!Array.isArray(value.matrix.dshVersions)) errors.push('matrix.dshVersions must be an array');
     if (!value.matrix.ecosystem || typeof value.matrix.ecosystem !== 'object') errors.push('matrix.ecosystem must be an object');
+    if (value.matrix.partial !== undefined) {
+      if (!value.matrix.partial || typeof value.matrix.partial !== 'object' || Array.isArray(value.matrix.partial)) {
+        errors.push('matrix.partial must be an object');
+      } else {
+        for (const field of ['expectedCells', 'exportedCells', 'omittedErrorCells', 'notRunCells']) {
+          const entry = value.matrix.partial[field];
+          if (entry !== null && (!Number.isInteger(entry) || entry < 0)) errors.push(`matrix.partial.${field} must be a non-negative integer or null`);
+        }
+      }
+    }
   }
   if (!Array.isArray(value.rows)) errors.push('rows must be an array');
   if (!value.summary || typeof value.summary !== 'object') errors.push('summary must be an object');
